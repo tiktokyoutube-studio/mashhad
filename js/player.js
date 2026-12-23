@@ -1,5 +1,5 @@
 // ===== مشهد — player with signal tracking =====
-import { supabase, state, icon, esc, fmtDur, toast, publicUrl } from './lib.js?v=18';
+import { supabase, state, icon, esc, fmtDur, toast, publicUrl } from './lib.js?v=19';
 
 export function createPlayer(mount, opts) {
   const { video, autoplay = true, startAt = 0, source = 'watch', showTitle = false, compact = false, onEnded } = opts;

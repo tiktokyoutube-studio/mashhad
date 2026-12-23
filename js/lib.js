@@ -36,6 +36,17 @@ export async function loadMe() {
   return state.me;
 }
 
+// ---------- auth providers ----------
+let authSettingsCache = null;
+export async function getAuthProviders() {
+  if (authSettingsCache) return authSettingsCache;
+  try {
+    const r = await fetch(`${SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: SUPABASE_ANON } });
+    authSettingsCache = await r.json();
+  } catch { authSettingsCache = { external: {} }; }
+  return authSettingsCache;
+}
+
 // ---------- formatting ----------
 export function fmtNum(n) {
   n = Number(n || 0);

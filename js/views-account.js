@@ -3,9 +3,9 @@ import {
   supabase, state, SUPABASE_URL, SUPABASE_ANON, esc, icon, fmtDur, fmtNum, fmtViews, timeAgo, fmtDate,
   avatarHtml, thumbUrl, publicUrl, videoUrl, toast, openModal, confirmDialog, dropdownMenu, copyText,
   MAX_UPLOAD_BYTES, applyTheme, hydrateChannels, loadMe, getAuthProviders, parseYoutubeId
-} from './lib.js?v=17';
-import { videoCard, emptyState, CATEGORIES, deleteVideoFlow } from './views-feed.js?v=17';
-import { suggestMeta, invalidatePool } from './ai.js?v=17';
+} from './lib.js?v=18';
+import { videoCard, emptyState, CATEGORIES, deleteVideoFlow } from './views-feed.js?v=18';
+import { suggestMeta, invalidatePool } from './ai.js?v=18';
 
 // ---------- auth ----------
 export async function openAuth(mode = 'login', method = 'password') {
@@ -738,6 +738,10 @@ export async function renderAdmin(root) {
       <div id="preview" class="muted small">جاري...</div>
     </div>
     <div class="section-card">
+      <h3>الفيديوهات المخفية</h3><div class="sub">الفيديوهات اللي اتخفت مش بتظهر في الرئيسية ولا الشورتس ولا البحث ولا المساعد. اضغط «إظهار» لرجوعها.</div>
+      <div id="hiddenList" class="muted small">جاري...</div>
+    </div>
+    <div class="section-card">
       <h3>تعليقات بانتظار المراجعة</h3><div class="sub">${(pending || []).length} تعليق</div>
       ${(pending || []).length ? pending.map(c => `<div class="comment"><div class="cbody">
         <div class="cmeta"><b>${esc(c.profiles?.display_name || 'مستخدم')}</b><span>${timeAgo(c.created_at)}</span><span class="pending-tag">${c.status}</span></div>
@@ -745,6 +749,26 @@ export async function renderAdmin(root) {
         <div class="cactions"><button data-ap="${c.id}">موافقة</button><button data-hd="${c.id}">إخفاء</button><button data-dl="${c.id}">حذف</button></div>
       </div></div>`).join('') : '<div class="muted small">مفيش تعليقات معلّقة.</div>'}
     </div>`;
+
+  async function loadHidden() {
+    const box = root.querySelector('#hiddenList');
+    if (!box) return;
+    const { data } = await supabase.from('videos').select('id,title,archive_id,thumbnail_path,published_at')
+      .eq('hidden', true).order('published_at', { ascending: false }).limit(60);
+    if (!data || !data.length) { box.innerHTML = 'مفيش فيديوهات مخفية.'; return; }
+    box.innerHTML = `<div class="grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px">
+      ${data.map(v => `<div class="section-card" style="padding:10px;margin:0">
+        <div style="font-weight:700;font-size:13px;margin-bottom:6px">${esc(v.title || '')}</div>
+        <div class="tiny muted" style="margin-bottom:8px">${timeAgo(v.published_at)}</div>
+        <button class="btn btn-sm" data-unhide="${v.id}">إظهار</button>
+      </div>`).join('')}</div>`;
+    box.querySelectorAll('[data-unhide]').forEach(b => b.onclick = async () => {
+      const { error } = await supabase.from('videos').update({ hidden: false }).eq('id', b.dataset.unhide);
+      toast(error ? 'حصل خطأ' : 'رجعت الفيديو', error ? 'err' : 'ok');
+      loadHidden();
+    });
+  }
+  loadHidden();
 
   async function preview() {
     const { data } = await supabase.rpc('home_feed', { p_limit: 8, p_offset: 0, p_short: false });

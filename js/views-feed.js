@@ -3,9 +3,9 @@ import {
   supabase, state, esc, icon, fmtDur, fmtNum, fmtViews, timeAgo, fmtDate, avatarHtml, thumbUrl,
   publicUrl, videoUrl, hydrateChannels, toast, openModal, confirmDialog, dropdownMenu, copyText, MAX_UPLOAD_BYTES,
   isYoutube, ytEmbedUrl, isArchive, archiveEmbedUrl, archiveStreamUrl
-} from './lib.js?v=17';
-import { loadPool, rankDocs, moderateComment, invalidatePool } from './ai.js?v=17';
-import { createPlayer } from './player.js?v=17';
+} from './lib.js?v=18';
+import { loadPool, rankDocs, moderateComment, invalidatePool } from './ai.js?v=18';
+import { createPlayer } from './player.js?v=18';
 
 export const CATEGORIES = [
   { id: 'all', label: 'الكل', icon: 'sparkles' },
@@ -23,6 +23,7 @@ export const CATEGORIES = [
 
 // ---------- cards ----------
 export function videoCard(v, { compact = false, showPrivacy = false } = {}) {
+  if (v.hidden) return '';
   const ch = v.channel || {};
   const thumb = thumbUrl(v);
   return `<article class="vcard" data-vid="${v.id}">
@@ -50,6 +51,7 @@ export function videoCard(v, { compact = false, showPrivacy = false } = {}) {
 }
 
 export function sideCard(v) {
+  if (v.hidden) return '';
   const ch = v.channel || {};
   const thumb = thumbUrl(v);
   return `<a class="side-card" href="#/watch/${v.id}">
@@ -80,6 +82,10 @@ function attachVideoMenus(root, rowsById) {
         { icon: 'share', label: 'نسخ الرابط', onClick: () => copyText(location.origin + location.pathname + '#/watch/' + v.id).then(ok => toast(ok ? 'تم نسخ الرابط' : 'مش قادر أنسخ', ok ? 'ok' : 'err')) },
         { icon: 'clock', label: 'مشاهدة لاحقًا', onClick: () => addToPlaylistKind('watch_later', v.id) }
       ];
+      if (state.me?.is_admin) {
+        items.push({ sep: true });
+        items.push({ icon: 'lock', label: v.hidden ? 'إظهار الفيديو' : 'إخفاء الفيديو', onClick: () => toggleHidden(v) });
+      }
       if (state.me && v.owner === state.me.id) {
         items.push({ sep: true });
         items.push({ icon: 'edit', label: 'تعديل الفيديو', onClick: () => location.hash = '#/studio?edit=' + v.id });
@@ -88,6 +94,16 @@ function attachVideoMenus(root, rowsById) {
       dropdownMenu(btn, items);
     };
   });
+}
+
+export async function toggleHidden(v) {
+  if (!state.me?.is_admin) return;
+  const next = !v.hidden;
+  const { error } = await supabase.from('videos').update({ hidden: next }).eq('id', v.id);
+  if (error) return toast('مش قادر أغيّر الحالة', 'err');
+  v.hidden = next;
+  toast(next ? 'اتخفى الفيديو من كل القوايم والبحث' : 'الفيديو رجع يظهر تاني', 'ok');
+  if (next) document.querySelectorAll(`[data-vid="${v.id}"], .side-card[href="#/watch/${v.id}"]`).forEach(el => el.remove());
 }
 
 export async function getPlaylistByKind(kind) {
@@ -430,7 +446,8 @@ export function openDownloadSheet(v) {
 export async function renderWatch(root, params) {
   const id = params.get('id');
   root.innerHTML = `<div class="watch"><div class="watch-main"><div class="skel" style="aspect-ratio:16/9;border-radius:18px"></div></div><div class="watch-side"></div></div>`;
-  const { data: video } = await supabase.from('videos').select('*, profiles!videos_owner_fkey(id,username,display_name,avatar_url)').eq('id', id).maybeSingle();
+  let { data: video } = await supabase.from('videos').select('*, profiles!videos_owner_fkey(id,username,display_name,avatar_url)').eq('id', id).maybeSingle();
+  if (video && video.hidden && !state.me?.is_admin) video = null;
   if (!video) {
     root.innerHTML = `<div class="empty">${icon('lock')}<h3>الفيديو مش متاح</h3><p>يمكن اتحذف أو خاص بصاحبه.</p><a class="btn btn-primary" href="#/" style="margin-top:12px">الرئيسية</a></div>`;
     return;
@@ -479,6 +496,7 @@ export async function renderWatch(root, params) {
           <button class="pill" id="shareBtn">${icon('share')} مشاركة</button>
           <button class="pill ${inWatchLater ? 'on' : ''}" id="saveBtn">${icon('save')} حفظ</button>
           ${video.allow_downloads !== false && !isYoutube(video) && !isArchive(video) ? `<button class="pill" id="dlBtn">${icon('download')} تحميل</button>` : ''}
+          ${state.me?.is_admin ? `<button class="pill" id="hideBtn">${icon('lock')} ${video.hidden ? 'إظهار' : 'إخفاء'}</button>` : ''}
           <button class="pill" id="moreBtn">${icon('more')}</button>
         </div>
       </div>
@@ -608,6 +626,12 @@ export async function renderWatch(root, params) {
     root.querySelector('#saveBtn').classList.add('on');
   };
   root.querySelector('#dlBtn')?.addEventListener('click', () => openDownloadSheet(video));
+  const hideBtn = root.querySelector('#hideBtn');
+  if (hideBtn) hideBtn.onclick = async () => {
+    await toggleHidden(video);
+    hideBtn.innerHTML = `${icon('lock')} ${video.hidden ? 'إظهار' : 'إخفاء'}`;
+    if (video.hidden) location.hash = '#/';
+  };
   root.querySelector('#moreBtn').onclick = e => dropdownMenu(e.currentTarget, [
     { icon: 'clock', label: 'مشاهدة لاحقًا', onClick: () => addToPlaylistKind('watch_later', video.id) },
     { icon: 'save', label: 'حفظ في قائمة', onClick: () => openSaveToPlaylist(video) },

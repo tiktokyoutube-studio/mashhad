@@ -3,9 +3,9 @@ import {
   supabase, state, esc, icon, fmtDur, fmtNum, fmtViews, timeAgo, fmtDate, avatarHtml, thumbUrl,
   publicUrl, videoUrl, hydrateChannels, toast, openModal, confirmDialog, dropdownMenu, copyText, MAX_UPLOAD_BYTES,
   isYoutube, ytEmbedUrl, isArchive, archiveEmbedUrl, archiveStreamUrl
-} from './lib.js?v=19';
-import { loadPool, rankDocs, moderateComment, invalidatePool } from './ai.js?v=19';
-import { createPlayer } from './player.js?v=19';
+} from './lib.js?v=20';
+import { loadPool, rankDocs, moderateComment, invalidatePool } from './ai.js?v=20';
+import { createPlayer } from './player.js?v=20';
 
 export const CATEGORIES = [
   { id: 'all', label: 'الكل', icon: 'sparkles' },
@@ -22,6 +22,16 @@ export const CATEGORIES = [
 ];
 
 // ---------- cards ----------
+function licShort(lic) {
+  const l = (lic || '').toLowerCase();
+  if (!l) return 'رخصة';
+  if (l.includes('public domain mark')) return 'PD';
+  if (l.includes('zero')) return 'CC0';
+  const sa = l.includes('by-sa') ? 'BY-SA' : l.includes('by-nc') ? 'BY-NC' : l.includes('by-nd') ? 'BY-ND' : 'BY';
+  const ver = (l.match(/(\d\.\d)/) || [])[1] || '';
+  return ver ? `${sa} ${ver}` : sa;
+}
+
 export function videoCard(v, { compact = false, showPrivacy = false } = {}) {
   if (v.hidden) return '';
   const ch = v.channel || {};
@@ -30,7 +40,7 @@ export function videoCard(v, { compact = false, showPrivacy = false } = {}) {
     <a class="vthumb" href="#/watch/${v.id}" aria-label="${esc(v.title)}">
       ${thumb ? `<img src="${esc(thumb)}" alt="" loading="lazy">` : `<div class="skel" style="height:100%;border-radius:0"></div>`}
       ${v.source === 'youtube' ? `<span class="short-badge" style="background:linear-gradient(135deg,#ff2d55,#ff7a45)">${icon('play')}يوتيوب</span>`
-        : v.open_source ? `<span class="short-badge" style="background:linear-gradient(135deg,#0f8f6f,#7c5cff)">${icon('globe')}${esc((v.license || 'رخصة').replace('Public Domain Mark','ملكية عامة').replace('CC0 1.0','CC0'))}</span>`
+        : v.open_source ? `<span class="short-badge" style="background:linear-gradient(135deg,#0f8f6f,#7c5cff)">${icon('globe')}${esc(licShort(v.license))}</span>`
         : v.is_short ? `<span class="short-badge">${icon('bolt')}شورت</span>` : ''}
       ${Number(v.duration_seconds) > 0 ? `<span class="dur">${fmtDur(v.duration_seconds)}</span>` : ''}
       ${showPrivacy && v.visibility !== 'public' ? `<span class="privacy">${v.visibility === 'unlisted' ? 'غير مدرج' : 'خاص'}</span>` : ''}

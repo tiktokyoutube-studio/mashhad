@@ -1,0 +1,719 @@
+// ===== مشهد — feed / watch / shorts / channel / search views =====
+import {
+  supabase, state, esc, icon, fmtDur, fmtNum, fmtViews, timeAgo, fmtDate, avatarHtml, thumbUrl,
+  publicUrl, videoUrl, hydrateChannels, toast, openModal, confirmDialog, dropdownMenu, copyText, MAX_UPLOAD_BYTES
+} from './lib.js';
+import { createPlayer } from './player.js';
+
+export const CATEGORIES = [
+  { id: 'all', label: 'الكل', icon: 'sparkles' },
+  { id: 'music', label: 'موسيقى', icon: 'music' },
+  { id: 'gaming', label: 'ألعاب', icon: 'gamepad' },
+  { id: 'education', label: 'تعليم', icon: 'book' },
+  { id: 'tech', label: 'تقنية', icon: 'chart' },
+  { id: 'comedy', label: 'كوميديا', icon: 'laugh' },
+  { id: 'news', label: 'أخبار', icon: 'news' },
+  { id: 'sports', label: 'رياضة', icon: 'fire' },
+  { id: 'vlog', label: 'فلوق', icon: 'cam' },
+  { id: 'film', label: 'أفلام', icon: 'film' }
+];
+
+// ---------- cards ----------
+export function videoCard(v, { compact = false, showPrivacy = false } = {}) {
+  const ch = v.channel || {};
+  const thumb = thumbUrl(v);
+  return `<article class="vcard" data-vid="${v.id}">
+    <a class="vthumb" href="#/watch/${v.id}" aria-label="${esc(v.title)}">
+      ${thumb ? `<img src="${esc(thumb)}" alt="" loading="lazy">` : `<div class="skel" style="height:100%;border-radius:0"></div>`}
+      <span class="dur">${fmtDur(v.duration_seconds)}</span>
+      ${v.is_short ? `<span class="short-badge">${icon('bolt')}شورت</span>` : ''}
+      ${showPrivacy && v.visibility !== 'public' ? `<span class="privacy">${v.visibility === 'unlisted' ? 'غير مدرج' : 'خاص'}</span>` : ''}
+    </a>
+    <div class="vbody">
+      <a href="#/c/${esc(ch.username || '')}" tabindex="-1">${avatarHtml(ch, compact ? 30 : 36)}</a>
+      <div class="vmeta">
+        <a class="vtitle" href="#/watch/${v.id}">${esc(v.title)}</a>
+        <div class="vsub">
+          <a href="#/c/${esc(ch.username || '')}">${esc(ch.display_name || 'قناة')}</a>
+          <span class="dot"></span><span>${fmtViews(v.views)}</span>
+          <span class="dot"></span><span>${timeAgo(v.published_at)}</span>
+        </div>
+      </div>
+      <button class="icon-btn menu-dot" data-vmenu="${v.id}" aria-label="خيارات">${icon('more')}</button>
+    </div>
+  </article>`;
+}
+
+export function sideCard(v) {
+  const ch = v.channel || {};
+  const thumb = thumbUrl(v);
+  return `<a class="side-card" href="#/watch/${v.id}">
+    <div class="st">${thumb ? `<img src="${esc(thumb)}" alt="" loading="lazy">` : ''}<span class="dur">${fmtDur(v.duration_seconds)}</span></div>
+    <div class="sinfo">
+      <div class="stitle">${esc(v.title)}</div>
+      <div class="ssub">${esc(ch.display_name || '')}</div>
+      <div class="ssub">${fmtViews(v.views)} • ${timeAgo(v.published_at)}</div>
+    </div>
+  </a>`;
+}
+
+function skeletonGrid(n = 8) {
+  return Array.from({ length: n }).map(() => `<div class="vcard">
+    <div class="skel" style="aspect-ratio:16/9;border-radius:14px"></div>
+    <div class="vbody"><div class="skel" style="width:36px;height:36px;border-radius:50%"></div>
+      <div class="vmeta"><div class="skel" style="height:14px;width:85%;margin-bottom:8px"></div><div class="skel" style="height:12px;width:55%"></div></div>
+    </div></div>`).join('');
+}
+
+function attachVideoMenus(root, rowsById) {
+  root.querySelectorAll('[data-vmenu]').forEach(btn => {
+    btn.onclick = e => {
+      e.preventDefault(); e.stopPropagation();
+      const v = rowsById.get(btn.dataset.vmenu);
+      const items = [
+        { icon: 'save', label: 'حفظ في قائمة', onClick: () => openSaveToPlaylist(v) },
+        { icon: 'share', label: 'نسخ الرابط', onClick: () => copyText(location.origin + location.pathname + '#/watch/' + v.id).then(ok => toast(ok ? 'تم نسخ الرابط' : 'مش قادر أنسخ', ok ? 'ok' : 'err')) },
+        { icon: 'clock', label: 'مشاهدة لاحقًا', onClick: () => addToPlaylistKind('watch_later', v.id) }
+      ];
+      if (state.me && v.owner === state.me.id) {
+        items.push({ sep: true });
+        items.push({ icon: 'edit', label: 'تعديل الفيديو', onClick: () => location.hash = '#/studio?edit=' + v.id });
+        items.push({ icon: 'trash', label: 'حذف', onClick: () => deleteVideoFlow(v) });
+      }
+      dropdownMenu(btn, items);
+    };
+  });
+}
+
+export async function getPlaylistByKind(kind) {
+  const { data } = await supabase.from('playlists').select('*').eq('owner', state.me.id).eq('kind', kind).maybeSingle();
+  return data;
+}
+
+export async function addToPlaylistKind(kind, videoId) {
+  if (!state.me) return toast('سجّل دخول الأول', 'err');
+  const pl = await getPlaylistByKind(kind);
+  if (!pl) return toast('القائمة مش موجودة', 'err');
+  const { error } = await supabase.from('playlist_items').upsert({ playlist_id: pl.id, video_id: videoId }, { onConflict: 'playlist_id,video_id' });
+  toast(error ? 'حصل خطأ' : 'تم الحفظ في ' + pl.title, error ? 'err' : 'ok');
+}
+
+export async function openSaveToPlaylist(v) {
+  if (!state.me) return toast('سجّل دخول الأول', 'err');
+  const { data: lists } = await supabase.from('playlists').select('*').eq('owner', state.me.id).order('created_at');
+  const close = openModal(`<h2>حفظ في قائمة</h2><p class="sub">اختار قائمة أو اعمل واحدة جديدة</p>
+    <div id="plList" style="display:flex;flex-direction:column;gap:8px">
+      ${(lists || []).map(p => `<label class="row" style="justify-content:space-between;background:var(--surface-2);padding:11px 14px;border-radius:12px">
+        <span class="row" style="gap:9px">${icon(p.kind === 'watch_later' ? 'clock' : p.kind === 'liked' ? 'like' : p.kind === 'saved' ? 'save' : 'playlist')} ${esc(p.title)}</span>
+        <input type="checkbox" data-pl="${p.id}" style="width:18px;height:18px;accent-color:#7c5cff">
+      </label>`).join('')}
+    </div>
+    <div class="field" style="margin-top:14px"><label>قائمة جديدة</label>
+      <div class="row"><input class="input" id="newPl" placeholder="اسم القائمة"><button class="btn btn-sm" id="addPl">إضافة</button></div>
+    </div>
+    <div class="modal-actions"><button class="btn btn-primary" id="savePl">حفظ</button><button class="btn" data-close>إلغاء</button></div>`, {
+    onMount(m, c) {
+      m.querySelector('#addPl').onclick = async () => {
+        const t = m.querySelector('#newPl').value.trim();
+        if (!t) return;
+        const { data } = await supabase.from('playlists').insert({ owner: state.me.id, title: t }).select().single();
+        if (data) { m.querySelector('#newPl').value = ''; toast('تم إنشاء القائمة', 'ok'); c(); openSaveToPlaylist(v); }
+      };
+      m.querySelector('#savePl').onclick = async () => {
+        const ids = [...m.querySelectorAll('[data-pl]:checked')].map(i => i.dataset.pl);
+        if (!ids.length) return c();
+        await supabase.from('playlist_items').upsert(ids.map(id => ({ playlist_id: id, video_id: v.id })), { onConflict: 'playlist_id,video_id' });
+        toast('تم الحفظ', 'ok'); c();
+      };
+    }
+  });
+}
+
+export async function deleteVideoFlow(v) {
+  const ok = await confirmDialog('حذف الفيديو', `هيتحذف "${v.title}" نهائيًا مع التعليقات والإعجابات.`, 'حذف', true);
+  if (!ok) return;
+  const paths = [v.storage_path, v.thumbnail_path].filter(Boolean);
+  await supabase.from('videos').delete().eq('id', v.id);
+  if (paths.length) {
+    await supabase.storage.from('videos').remove(paths.filter(p => v.storage_path === p));
+    await supabase.storage.from('media').remove(paths.filter(p => v.thumbnail_path === p));
+  }
+  toast('تم حذف الفيديو', 'ok');
+  if (location.hash.includes(v.id)) location.hash = '#/studio'; else location.reload();
+}
+
+// ---------- home ----------
+export async function renderHome(root) {
+  const chip = state.chips || 'all';
+  root.innerHTML = `
+    <div class="chip-row">${CATEGORIES.map(c => `<button class="chip ${chip === c.id ? 'active' : ''}" data-cat="${c.id}">${icon(c.icon)} ${c.label}</button>`).join('')}</div>
+    <div class="grid" id="feedGrid">${skeletonGrid(8)}</div>
+    <div id="feedEnd" style="height:40px"></div>`;
+
+  const grid = root.querySelector('#feedGrid');
+  const rowsById = new Map();
+  let offset = 0, loading = false, done = false;
+
+  root.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => {
+    state.chips = b.dataset.cat;
+    root.querySelectorAll('[data-cat]').forEach(x => x.classList.toggle('active', x === b));
+    grid.innerHTML = skeletonGrid(6); offset = 0; done = false; load();
+  });
+
+  async function load() {
+    if (loading || done) return;
+    loading = true;
+    let rows = [];
+    if (chip === 'all') {
+      const { data, error } = await supabase.rpc('home_feed', { p_limit: 12, p_offset: offset, p_short: false });
+      if (error) { console.warn(error.message); toast('مشكلة في تحميل التوصيات', 'err'); }
+      rows = data || [];
+    } else {
+      const { data } = await supabase.from('videos')
+        .select('*').eq('visibility', 'public').eq('category', chip).eq('is_short', false)
+        .order('published_at', { ascending: false }).range(offset, offset + 11);
+      rows = data || [];
+    }
+    rows = await hydrateChannels(rows);
+    rows.forEach(r => rowsById.set(r.id, r));
+    if (!rows.length) {
+      if (offset === 0) grid.innerHTML = emptyState('مفيش فيديوهات لسه', 'ابدأ برفع أول فيديو على مشهد', 'رفع فيديو', '#/upload');
+      done = true; loading = false; return;
+    }
+    grid.insertAdjacentHTML('beforeend', rows.map(v => videoCard(v)).join(''));
+    attachVideoMenus(grid, rowsById);
+    offset += rows.length;
+    if (rows.length < 12) done = true;
+    loading = false;
+  }
+
+  const onScroll = () => {
+    if (window.innerHeight + window.scrollY > document.body.offsetHeight - 900) load();
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  await load();
+  return () => window.removeEventListener('scroll', onScroll);
+}
+
+export function emptyState(title, text, btn, href, iconName = 'film') {
+  return `<div class="empty" style="grid-column:1/-1">
+    ${icon(iconName)}
+    <h3>${esc(title)}</h3>
+    <p>${esc(text || '')}</p>
+    ${btn ? `<a class="btn btn-primary" href="${href}" style="margin-top:12px">${esc(btn)}</a>` : ''}
+  </div>`;
+}
+
+// ---------- search ----------
+export async function renderSearch(root, params) {
+  const q = params.get('q') || '';
+  const sort = params.get('sort') || 'relevance';
+  const dur = params.get('dur') || 'any';
+  const period = params.get('period') || 'any';
+  root.innerHTML = `
+    <div class="row spread row-wrap" style="margin-bottom:14px">
+      <h1 class="h1" style="margin:0">${q ? 'نتايج البحث عن: ' + esc(q) : 'استكشف'}</h1>
+      <button class="btn btn-sm" id="filtersBtn">${icon('sliders')} فلاتر</button>
+    </div>
+    <div class="row row-wrap" style="gap:8px;margin-bottom:16px">
+      ${[['relevance', 'الأكثر صلة'], ['date', 'الأحدث'], ['views', 'الأكثر مشاهدة']].map(([k, l]) =>
+        `<a class="chip ${sort === k ? 'active' : ''}" href="#/search?q=${encodeURIComponent(q)}&sort=${k}&dur=${dur}&period=${period}">${l}</a>`).join('')}
+      ${dur !== 'any' || period !== 'any' ? `<span class="chip active">فلاتر مفعّلة</span>` : ''}
+    </div>
+    <div class="grid" id="searchGrid">${skeletonGrid(6)}</div>`;
+
+  root.querySelector('#filtersBtn').onclick = () => {
+    openModal(`<h2>فلاتر البحث</h2><p class="sub">ضيّق النتايج بالمدة وتاريخ النشر</p>
+      <div class="field"><label>المدة</label>
+        <select class="input" id="fdur">${[['any', 'أي مدة'], ['short', 'أقل من 4 دقايق'], ['medium', '4 – 20 دقيقة'], ['long', 'أكثر من 20 دقيقة']].map(([k, l]) => `<option value="${k}" ${dur === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      </div>
+      <div class="field"><label>تاريخ النشر</label>
+        <select class="input" id="fperiod">${[['any', 'أي وقت'], ['day', 'آخر 24 ساعة'], ['week', 'آخر أسبوع'], ['month', 'آخر شهر'], ['year', 'آخر سنة']].map(([k, l]) => `<option value="${k}" ${period === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      </div>
+      <div class="modal-actions"><button class="btn btn-primary" id="apply">تطبيق</button><button class="btn" data-close>إلغاء</button></div>`, {
+      onMount(m, c) {
+        m.querySelector('#apply').onclick = () => {
+          const d = m.querySelector('#fdur').value, p = m.querySelector('#fperiod').value;
+          c(); location.hash = `#/search?q=${encodeURIComponent(q)}&sort=${sort}&dur=${d}&period=${p}`;
+        };
+      }
+    });
+  };
+
+  const { data, error } = await supabase.rpc('search_videos', { p_q: q, p_sort: sort, p_duration: dur, p_period: period, p_limit: 40, p_offset: 0 });
+  const grid = root.querySelector('#searchGrid');
+  if (error) { grid.innerHTML = emptyState('حصل خطأ في البحث', error.message); return; }
+  let rows = await hydrateChannels(data || []);
+  if (!rows.length) { grid.innerHTML = emptyState('مفيش نتايج', 'جرّب كلمات تانية أو فلتر مختلف', null, null, 'search'); return; }
+  const map = new Map(rows.map(r => [r.id, r]));
+  grid.innerHTML = rows.map(v => videoCard(v)).join('');
+  attachVideoMenus(grid, map);
+}
+
+// ---------- channel ----------
+export async function renderChannel(root, params) {
+  const handle = decodeURIComponent(params.get('handle') || '');
+  const tab = params.get('tab') || 'videos';
+  const { data: ch, error } = await supabase.from('profiles').select('*').eq('username', handle).maybeSingle();
+  if (!ch) { root.innerHTML = emptyState('القناة مش موجودة', 'يمكن الرابط قديم أو القناة اتحذفت'); return; }
+
+  const { data: stats } = await supabase.rpc('channel_stats', { p_channel: ch.id });
+  const st = (stats && stats[0]) || { videos: 0, views: 0, subscribers: 0, joined: ch.created_at };
+  let isSub = false;
+  if (state.me) {
+    const { data: s } = await supabase.from('subscriptions').select('*').eq('channel_id', ch.id).eq('subscriber_id', state.me.id).maybeSingle();
+    isSub = !!s;
+  }
+  const mine = state.me?.id === ch.id;
+  const banner = ch.banner_url ? `<img src="${esc(ch.banner_url)}" alt="">` : '';
+
+  root.innerHTML = `
+    <div class="channel-banner">${banner}</div>
+    <div class="channel-head">
+      ${avatarHtml(ch, 112)}
+      <div class="channel-info">
+        <h1 class="channel-name">${esc(ch.display_name)}</h1>
+        <div class="channel-handle">@${esc(ch.username)}</div>
+        <div class="channel-stats">
+          <span>${fmtNum(st.subscribers)} مشترك</span>
+          <span>${fmtNum(st.videos)} فيديو</span>
+          <span>${fmtNum(st.views)} مشاهدة</span>
+          <span>انضم ${fmtDate(st.joined)}</span>
+        </div>
+        ${ch.bio ? `<div class="channel-bio">${esc(ch.bio)}</div>` : ''}
+        ${(ch.links || []).length ? `<div class="row row-wrap" style="margin-top:10px;gap:8px">${ch.links.map(l => `<a class="chip" href="${esc(l.url)}" target="_blank" rel="noopener">${icon('link')} ${esc(l.label || l.url)}</a>`).join('')}</div>` : ''}
+      </div>
+      <div class="row" style="gap:8px;padding-bottom:8px">
+        ${mine ? `<a class="btn" href="#/studio">${icon('chart')} استوديو</a><a class="btn" href="#/settings">${icon('settings')} تعديل</a>`
+        : `<button class="btn-sub ${isSub ? 'subscribed' : ''}" id="subBtn">${isSub ? 'مشترك ✓' : 'اشترك'}</button>
+           <button class="icon-btn" id="shareCh" aria-label="مشاركة">${icon('share')}</button>`}
+      </div>
+    </div>
+    <div class="tabs">
+      ${[['videos', 'فيديوهات'], ['shorts', 'شورتس'], ['playlists', 'قوائم'], ['about', 'حول']].map(([k, l]) =>
+        `<a class="tab ${tab === k ? 'active' : ''}" href="#/c/${encodeURIComponent(ch.username)}?tab=${k}">${l}</a>`).join('')}
+    </div>
+    <div id="chanBody"></div>`;
+
+  root.querySelector('#subBtn')?.addEventListener('click', async () => {
+    if (!state.me) return toast('سجّل دخول الأول', 'err');
+    if (isSub) {
+      await supabase.from('subscriptions').delete().eq('channel_id', ch.id).eq('subscriber_id', state.me.id);
+      isSub = false;
+    } else {
+      await supabase.from('subscriptions').insert({ channel_id: ch.id, subscriber_id: state.me.id });
+      isSub = true;
+    }
+    const b = root.querySelector('#subBtn');
+    b.classList.toggle('subscribed', isSub);
+    b.textContent = isSub ? 'مشترك ✓' : 'اشترك';
+    toast(isSub ? 'تم الاشتراك' : 'تم إلغاء الاشتراك', 'ok');
+  });
+  root.querySelector('#shareCh')?.addEventListener('click', () => copyText(location.origin + location.pathname + '#/c/' + ch.username).then(ok => toast(ok ? 'تم نسخ رابط القناة' : 'مش قادر أنسخ', ok ? 'ok' : 'err')));
+
+  const body = root.querySelector('#chanBody');
+  if (tab === 'about') {
+    body.innerHTML = `<div class="card" style="max-width:720px">
+      <h3 style="margin-top:0">عن القناة</h3>
+      <p class="muted" style="white-space:pre-wrap">${esc(ch.bio || 'مفيش وصف لسه.')}</p>
+      <div class="divider"></div>
+      <div class="row row-wrap" style="gap:22px" class="muted">
+        <div><div class="muted small">المشتركون</div><b>${fmtNum(st.subscribers)}</b></div>
+        <div><div class="muted small">الفيديوهات</div><b>${fmtNum(st.videos)}</b></div>
+        <div><div class="muted small">المشاهدات</div><b>${fmtNum(st.views)}</b></div>
+        <div><div class="muted small">تاريخ الانضمام</div><b>${fmtDate(st.joined)}</b></div>
+      </div>
+    </div>`;
+    return;
+  }
+  if (tab === 'playlists') {
+    const { data: pls } = await supabase.from('playlists').select('*, playlist_items(count)').eq('owner', ch.id).eq('visibility', 'public');
+    body.innerHTML = (pls && pls.length)
+      ? `<div class="grid compact">${pls.map(p => `<a class="vcard" href="#/playlist/${p.id}">
+          <div class="vthumb" style="display:grid;place-items:center;background:var(--surface-2)">${icon('playlist')}</div>
+          <div class="vtitle">${esc(p.title)}</div><div class="vsub">${p.playlist_items?.[0]?.count || 0} فيديو</div></a>`).join('')}</div>`
+      : emptyState('مفيش قوائم عامة', 'القوائم الخاصة مش بتظهر للناس');
+    return;
+  }
+
+  const isShorts = tab === 'shorts';
+  const { data: vids } = await supabase.from('videos').select('*')
+    .eq('owner', ch.id).eq('visibility', 'public').eq('is_short', isShorts)
+    .order('published_at', { ascending: false }).limit(60);
+  let rows = await hydrateChannels(vids || []);
+  rows.forEach(r => { r.channel = ch; });
+  body.innerHTML = rows.length
+    ? `<div class="grid ${isShorts ? 'compact' : ''}">${rows.map(v => videoCard(v, { showPrivacy: mine })).join('')}</div>`
+    : emptyState(isShorts ? 'مفيش شورتس' : 'مفيش فيديوهات', mine ? 'ارفع أول فيديو على القناة' : 'القناة لسه ما نزلتش حاجة', mine ? 'رفع فيديو' : null, '#/upload');
+  attachVideoMenus(body, new Map(rows.map(r => [r.id, r])));
+}
+
+// ---------- watch ----------
+export async function renderWatch(root, params) {
+  const id = params.get('id');
+  root.innerHTML = `<div class="watch"><div class="watch-main"><div class="skel" style="aspect-ratio:16/9;border-radius:18px"></div></div><div class="watch-side"></div></div>`;
+  const { data: video } = await supabase.from('videos').select('*, profiles(id,username,display_name,avatar_url)').eq('id', id).maybeSingle();
+  if (!video) {
+    root.innerHTML = `<div class="empty">${icon('lock')}<h3>الفيديو مش متاح</h3><p>يمكن اتحذف أو خاص بصاحبه.</p><a class="btn btn-primary" href="#/" style="margin-top:12px">الرئيسية</a></div>`;
+    return;
+  }
+  const ch = video.profiles || {};
+  const mine = state.me?.id === video.owner;
+
+  // subscription + like state
+  let isSub = false, myLike = 0, inWatchLater = false;
+  if (state.me) {
+    const [{ data: s }, { data: l }] = await Promise.all([
+      supabase.from('subscriptions').select('channel_id').eq('channel_id', video.owner).eq('subscriber_id', state.me.id).maybeSingle(),
+      supabase.from('video_likes').select('value').eq('video_id', video.id).eq('user_id', state.me.id).maybeSingle()
+    ]);
+    isSub = !!s; myLike = l?.value || 0;
+    const wl = await getPlaylistByKind('watch_later');
+    if (wl) {
+      const { data: it } = await supabase.from('playlist_items').select('video_id').eq('playlist_id', wl.id).eq('video_id', video.id).maybeSingle();
+      inWatchLater = !!it;
+    }
+  }
+  const { data: cstats } = await supabase.rpc('channel_stats', { p_channel: video.owner });
+  const cst = (cstats && cstats[0]) || { subscribers: 0 };
+
+  root.innerHTML = `
+  <div class="watch">
+    <div class="watch-main">
+      <div id="playerMount"></div>
+      <h1 class="watch-title">${esc(video.title)}</h1>
+      <div class="watch-meta">
+        <div class="row" style="gap:8px">
+          <a href="#/c/${esc(ch.username || '')}">${avatarHtml(ch, 42)}</a>
+          <div>
+            <a class="cname" href="#/c/${esc(ch.username || '')}">${esc(ch.display_name || 'قناة')}</a>
+            <div class="csubs">${fmtNum(cst.subscribers)} مشترك</div>
+          </div>
+          ${mine ? `<a class="btn btn-sm" href="#/studio?edit=${video.id}" style="margin-inline-start:8px">${icon('edit')} تعديل</a>`
+        : `<button class="btn-sub ${isSub ? 'subscribed' : ''}" id="subBtn" style="margin-inline-start:10px">${isSub ? 'مشترك ✓' : 'اشترك'}</button>`}
+        </div>
+        <div class="watch-actions">
+          <div class="like-split">
+            <button class="pill ${myLike === 1 ? 'like-on' : ''}" id="likeBtn">${icon('like')} <span id="likeCount">${fmtNum(video.likes)}</span></button>
+            <div class="sep"></div>
+            <button class="pill ${myLike === -1 ? 'on' : ''}" id="dislikeBtn">${icon('dislike')}</button>
+          </div>
+          <button class="pill" id="shareBtn">${icon('share')} مشاركة</button>
+          <button class="pill ${inWatchLater ? 'on' : ''}" id="saveBtn">${icon('save')} حفظ</button>
+          <button class="pill" id="moreBtn">${icon('more')}</button>
+        </div>
+      </div>
+
+      <div class="desc-box collapsed" id="descBox">
+        <div style="font-weight:800;margin-bottom:6px">${fmtViews(video.views)} • ${timeAgo(video.published_at)}${video.visibility !== 'public' ? ` • ${video.visibility === 'unlisted' ? 'غير مدرج' : 'خاص'}` : ''}</div>
+        <div style="white-space:pre-wrap">${esc(video.description || 'مفيش وصف.')}</div>
+        ${(video.tags || []).length ? `<div class="desc-tags">${video.tags.map(t => `<a href="#/search?q=${encodeURIComponent(t)}">#${esc(t)}</a>`).join('')}</div>` : ''}
+        <div class="more">عرض المزيد</div>
+      </div>
+
+      <div id="commentsSection"></div>
+    </div>
+    <div class="watch-side" id="relatedBox"></div>
+  </div>`;
+
+  const desc = root.querySelector('#descBox');
+  desc.onclick = () => { desc.classList.toggle('collapsed'); desc.querySelector('.more').textContent = desc.classList.contains('collapsed') ? 'عرض المزيد' : 'عرض أقل'; };
+
+  // player
+  const player = createPlayer(root.querySelector('#playerMount'), {
+    video, autoplay: state.me ? (state.me.playback?.autoplay !== false) : true, source: 'watch',
+    startAt: 0, showTitle: true,
+    onEnded: () => { if (state.me?.playback?.autoplay !== false) { const next = root.querySelector('#relatedBox a.side-card'); if (next) location.hash = next.getAttribute('href'); } }
+  });
+
+  // like / dislike
+  async function setLike(val) {
+    if (!state.me) return toast('سجّل دخول الأول', 'err');
+    if (myLike === val) {
+      await supabase.from('video_likes').delete().eq('video_id', video.id).eq('user_id', state.me.id);
+      myLike = 0;
+    } else {
+      await supabase.from('video_likes').upsert({ video_id: video.id, user_id: state.me.id, value: val }, { onConflict: 'video_id,user_id' });
+      myLike = val;
+    }
+    const { data: fresh } = await supabase.from('videos').select('likes').eq('id', video.id).maybeSingle();
+    root.querySelector('#likeCount').textContent = fmtNum(fresh?.likes ?? video.likes);
+    root.querySelector('#likeBtn').classList.toggle('like-on', myLike === 1);
+    root.querySelector('#dislikeBtn').classList.toggle('on', myLike === -1);
+  }
+  root.querySelector('#likeBtn').onclick = () => setLike(1);
+  root.querySelector('#dislikeBtn').onclick = () => setLike(-1);
+
+  root.querySelector('#subBtn')?.addEventListener('click', async () => {
+    if (!state.me) return toast('سجّل دخول الأول', 'err');
+    if (isSub) await supabase.from('subscriptions').delete().eq('channel_id', video.owner).eq('subscriber_id', state.me.id);
+    else await supabase.from('subscriptions').insert({ channel_id: video.owner, subscriber_id: state.me.id });
+    isSub = !isSub;
+    const b = root.querySelector('#subBtn');
+    b.classList.toggle('subscribed', isSub); b.textContent = isSub ? 'مشترك ✓' : 'اشترك';
+    toast(isSub ? 'تم الاشتراك في ' + (ch.display_name || 'القناة') : 'تم إلغاء الاشتراك', 'ok');
+  });
+
+  root.querySelector('#shareBtn').onclick = async () => {
+    const url = location.origin + location.pathname + '#/watch/' + video.id;
+    if (navigator.share) { try { await navigator.share({ title: video.title, url }); return; } catch {} }
+    const ok = await copyText(url);
+    supabase.from('watch_events').insert({ user_id: state.me?.id || null, anon_session: state.sessionId, video_id: video.id, event: 'share', source: 'watch' }).then(() => {});
+    toast(ok ? 'تم نسخ الرابط' : 'مش قادر أنسخ', ok ? 'ok' : 'err');
+  };
+  root.querySelector('#saveBtn').onclick = async () => {
+    if (!state.me) return toast('سجّل دخول الأول', 'err');
+    await addToPlaylistKind('watch_later', video.id);
+    root.querySelector('#saveBtn').classList.add('on');
+  };
+  root.querySelector('#moreBtn').onclick = e => dropdownMenu(e.currentTarget, [
+    { icon: 'clock', label: 'مشاهدة لاحقًا', onClick: () => addToPlaylistKind('watch_later', video.id) },
+    { icon: 'save', label: 'حفظ في قائمة', onClick: () => openSaveToPlaylist(video) },
+    { icon: 'download', label: 'تحميل الفيديو', onClick: () => window.open(videoUrl(video), '_blank') },
+    ...(mine ? [{ sep: true }, { icon: 'edit', label: 'تعديل', onClick: () => location.hash = '#/studio?edit=' + video.id }, { icon: 'trash', label: 'حذف', onClick: () => deleteVideoFlow(video) }] : [])
+  ]);
+
+  // related
+  const { data: rel } = await supabase.rpc('related_for', { p_video: video.id, p_limit: 14 });
+  let relRows = await hydrateChannels(rel || []);
+  relRows.forEach(r => { if (r.owner === ch.id) r.channel = ch; });
+  const relBox = root.querySelector('#relatedBox');
+  relBox.innerHTML = relRows.length ? relRows.map(sideCard).join('') : '<div class="muted small">مفيش اقتراحات لسه.</div>';
+
+  // comments
+  renderComments(root.querySelector('#commentsSection'), video, mine);
+  return () => player.destroy();
+}
+
+async function renderComments(mount, video, isOwner) {
+  mount.innerHTML = `<div class="comments-head"><h3 style="margin:0;font-size:17px;font-weight:800">التعليقات <span id="cCount">${video.comments_count || 0}</span></h3></div>
+    <div id="cForm"></div><div id="cList"><div class="skel" style="height:60px;border-radius:12px"></div></div>`;
+
+  const formBox = mount.querySelector('#cForm');
+  if (video.allow_comments) {
+    formBox.innerHTML = `<div class="comment-form">
+      ${state.me ? avatarHtml(state.me, 38) : ''}
+      <div style="flex:1">
+        <textarea id="cInput" rows="1" placeholder="${state.me ? 'اكتب تعليق...' : 'سجّل دخول عشان تعلّق'}" ${state.me ? '' : 'disabled'}></textarea>
+        <div class="row" style="justify-content:flex-start;gap:8px;margin-top:8px" id="cActions" hidden>
+          <button class="btn btn-sm btn-primary" id="cSend">تعليق</button>
+          <button class="btn btn-sm" id="cCancel">إلغاء</button>
+        </div>
+      </div>
+    </div>`;
+    const input = formBox.querySelector('#cInput');
+    const acts = formBox.querySelector('#cActions');
+    input?.addEventListener('focus', () => acts.hidden = false);
+    input?.addEventListener('input', () => { input.style.height = 'auto'; input.style.height = input.scrollHeight + 'px'; });
+    formBox.querySelector('#cCancel').onclick = () => { input.value = ''; acts.hidden = true; input.style.height = 'auto'; };
+    formBox.querySelector('#cSend').onclick = async () => {
+      const body = input.value.trim();
+      if (!body) return;
+      const { error } = await supabase.from('comments').insert({ video_id: video.id, user_id: state.me.id, body });
+      if (error) return toast('مش قادر أضيف التعليق', 'err');
+      toast('تم إضافة التعليق', 'ok');
+      input.value = ''; acts.hidden = true; input.style.height = 'auto';
+      loadComments();
+    };
+  } else {
+    formBox.innerHTML = `<div class="muted small" style="margin-bottom:16px">التعليقات مقفولة على الفيديو ده.</div>`;
+  }
+
+  async function loadComments() {
+    const list = mount.querySelector('#cList');
+    const { data, error } = await supabase.from('comments')
+      .select('*, profiles(id,username,display_name,avatar_url)')
+      .eq('video_id', video.id).order('created_at', { ascending: false }).limit(300);
+    if (error) { list.innerHTML = `<div class="muted small">${esc(error.message)}</div>`; return; }
+    const rows = data || [];
+    mount.querySelector('#cCount').textContent = rows.filter(r => r.status === 'published').length;
+    const parents = rows.filter(r => !r.parent_id);
+    const byParent = new Map();
+    rows.filter(r => r.parent_id).forEach(r => { if (!byParent.has(r.parent_id)) byParent.set(r.parent_id, []); byParent.get(r.parent_id).push(r); });
+
+    const item = (c, depth = 0) => {
+      const p = c.profiles || {};
+      const replies = byParent.get(c.id) || [];
+      const canMod = isOwner || state.me?.id === c.user_id;
+      return `<div class="comment" data-cid="${c.id}">
+        <a href="#/c/${esc(p.username || '')}">${avatarHtml(p, depth ? 30 : 38)}</a>
+        <div class="cbody">
+          <div class="cmeta"><b>${esc(p.display_name || 'مستخدم')}</b><span>${timeAgo(c.created_at)}</span>
+            ${c.status === 'pending' ? '<span class="pending-tag">بانتظار المراجعة</span>' : ''}
+            ${c.status === 'hidden' ? '<span class="pending-tag">مخفي</span>' : ''}</div>
+          <div class="ctext">${esc(c.body)}</div>
+          <div class="cactions">
+            ${state.me && video.allow_comments ? `<button data-reply="${c.id}">رد</button>` : ''}
+            ${canMod ? `<button data-del="${c.id}">حذف</button>` : ''}
+            ${isOwner && c.status !== 'published' ? `<button data-approve="${c.id}">موافقة</button>` : ''}
+            ${isOwner && c.status === 'published' ? `<button data-hide="${c.id}">إخفاء</button>` : ''}
+            ${isOwner && state.me?.id !== c.user_id ? `<button data-mute="${c.user_id}">كتم المستخدم</button>` : ''}
+          </div>
+          <div data-replybox="${c.id}"></div>
+          ${replies.length ? `<div class="replies">${replies.map(r => item(r, depth + 1)).join('')}</div>` : ''}
+        </div>
+      </div>`;
+    };
+
+    list.innerHTML = parents.length ? parents.map(c => item(c)).join('') : `<div class="muted small">مفيش تعليقات — كن أول واحد يعلّق.</div>`;
+
+    list.querySelectorAll('[data-reply]').forEach(b => b.onclick = () => {
+      const box = list.querySelector(`[data-replybox="${b.dataset.reply}"]`);
+      if (box.innerHTML) { box.innerHTML = ''; return; }
+      box.innerHTML = `<div class="comment-form" style="margin:10px 0 4px">
+        <textarea placeholder="اكتب رد..." data-rinput></textarea>
+        <button class="btn btn-sm btn-primary" data-rsend>رد</button></div>`;
+      const ta = box.querySelector('[data-rinput]');
+      ta.focus();
+      box.querySelector('[data-rsend]').onclick = async () => {
+        const body = ta.value.trim();
+        if (!body) return;
+        const { error } = await supabase.from('comments').insert({ video_id: video.id, user_id: state.me.id, parent_id: b.dataset.reply, body });
+        if (error) return toast('مش قادر أضيف الرد', 'err');
+        loadComments();
+      };
+    });
+    list.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+      if (!await confirmDialog('حذف تعليق', 'هيتحذف التعليق وكل ردوده.', 'حذف', true)) return;
+      await supabase.from('comments').delete().eq('id', b.dataset.del); loadComments();
+    });
+    list.querySelectorAll('[data-approve]').forEach(b => b.onclick = async () => {
+      await supabase.from('comments').update({ status: 'published' }).eq('id', b.dataset.approve); loadComments();
+    });
+    list.querySelectorAll('[data-hide]').forEach(b => b.onclick = async () => {
+      await supabase.from('comments').update({ status: 'hidden' }).eq('id', b.dataset.hide); loadComments();
+    });
+    list.querySelectorAll('[data-mute]').forEach(b => b.onclick = async () => {
+      await supabase.from('comment_bans').upsert({ channel_id: video.owner, user_id: b.dataset.mute });
+      toast('تم كتم المستخدم على قناتك', 'ok');
+    });
+  }
+  await loadComments();
+}
+
+// ---------- shorts ----------
+export async function renderShorts(root, params) {
+  const startId = params.get('id');
+  const { data } = await supabase.from('videos').select('*, profiles(id,username,display_name,avatar_url)')
+    .eq('visibility', 'public').eq('is_short', true).order('published_at', { ascending: false }).limit(30);
+  let rows = data || [];
+  if (!rows.length) {
+    root.innerHTML = emptyState('مفيش شورتس لسه', 'ارفع فيديو رأسي أقل من دقيقة وهيظهر هنا', 'رفع شورت', '#/upload', 'bolt');
+    return;
+  }
+  if (startId) {
+    const i = rows.findIndex(r => r.id === startId);
+    if (i > 0) rows = [...rows.slice(i), ...rows.slice(0, i)];
+  }
+
+  document.body.classList.add('shorts-mode');
+  root.innerHTML = `<div class="shorts-page"><div class="shorts-feed" id="sfeed">
+    ${rows.map((v, i) => {
+      const ch = v.profiles || {};
+      return `<section class="short-item" data-i="${i}" data-id="${v.id}">
+        <video src="${esc(videoUrl(v))}" ${v.thumbnail_path ? `poster="${esc(thumbUrl(v))}"` : ''} loop playsinline preload="${i < 2 ? 'auto' : 'none'}"></video>
+        <div class="short-overlay">
+          <div class="short-top">
+            <button class="short-mute" data-mute aria-label="الصوت">${icon('mute')}</button>
+          </div>
+          <div class="short-bottom">
+            <div class="short-info">
+              <a class="sname" href="#/c/${esc(ch.username || '')}">${avatarHtml(ch, 34)} ${esc(ch.display_name || 'قناة')}</a>
+              <div class="stitle">${esc(v.title)}</div>
+              <div class="tiny" style="opacity:.8;margin-top:6px">${fmtViews(v.views)} • ${timeAgo(v.published_at)}</div>
+            </div>
+            <div class="short-actions">
+              <button class="sa ${v.liked ? 'liked' : ''}" data-like="${v.id}"><span class="sa-btn">${icon('like')}</span><span data-likecount="${v.id}">${fmtNum(v.likes)}</span></button>
+              <button class="sa" data-comment="${v.id}"><span class="sa-btn">${icon('comment')}</span><span>${v.comments_count || 0}</span></button>
+              <button class="sa" data-share="${v.id}"><span class="sa-btn">${icon('share')}</span><span>مشاركة</span></button>
+              <a class="sa" href="#/watch/${v.id}"><span class="sa-btn">${icon('film')}</span><span>الفيديو</span></a>
+            </div>
+          </div>
+        </div>
+      </section>`;
+    }).join('')}
+  </div>
+  <div class="shorts-nav">
+    <button data-nav="up" aria-label="السابق">${icon('up')}</button>
+    <button data-nav="down" aria-label="التالي">${icon('down')}</button>
+  </div></div>`;
+
+  const feed = root.querySelector('#sfeed');
+  const items = [...root.querySelectorAll('.short-item')];
+  let muted = true, current = null, watchedAt = 0;
+
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(en => {
+      const v = en.target.querySelector('video');
+      if (en.isIntersecting && en.intersectionRatio > 0.6) {
+        items.forEach(it => { if (it !== en.target) it.querySelector('video').pause(); });
+        v.muted = muted;
+        v.play().catch(() => {});
+        current = en.target.dataset.id;
+        watchedAt = Date.now();
+        supabase.rpc('record_view', { p_video: current, p_session: state.sessionId, p_source: 'shorts' }).then(() => {});
+      } else {
+        v.pause();
+      }
+    });
+  }, { root: feed, threshold: [0.25, 0.6, 0.9] });
+  items.forEach(it => observer.observe(it));
+
+  root.querySelectorAll('[data-mute]').forEach(b => b.onclick = () => {
+    muted = !muted;
+    items.forEach(it => it.querySelector('video').muted = muted);
+    b.innerHTML = icon(muted ? 'mute' : 'volume');
+  });
+  root.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => {
+    const idx = items.findIndex(it => it.dataset.id === current);
+    const next = b.dataset.nav === 'down' ? idx + 1 : idx - 1;
+    items[Math.max(0, Math.min(items.length - 1, next))]?.scrollIntoView({ behavior: 'smooth' });
+  });
+  root.querySelectorAll('[data-like]').forEach(b => b.onclick = async () => {
+    if (!state.me) return toast('سجّل دخول الأول', 'err');
+    const vid = b.dataset.like;
+    const { data: ex } = await supabase.from('video_likes').select('value').eq('video_id', vid).eq('user_id', state.me.id).maybeSingle();
+    if (ex?.value === 1) await supabase.from('video_likes').delete().eq('video_id', vid).eq('user_id', state.me.id);
+    else await supabase.from('video_likes').upsert({ video_id: vid, user_id: state.me.id, value: 1 }, { onConflict: 'video_id,user_id' });
+    b.classList.toggle('liked', ex?.value !== 1);
+    const { data: fresh } = await supabase.from('videos').select('likes').eq('id', vid).maybeSingle();
+    root.querySelector(`[data-likecount="${vid}"]`).textContent = fmtNum(fresh?.likes || 0);
+  });
+  root.querySelectorAll('[data-comment]').forEach(b => b.onclick = () => openShortsComments(b.dataset.comment));
+  root.querySelectorAll('[data-share]').forEach(b => b.onclick = async () => {
+    const url = location.origin + location.pathname + '#/shorts/' + b.dataset.share;
+    if (navigator.share) { try { await navigator.share({ url }); return; } catch {} }
+    const ok = await copyText(url); toast(ok ? 'تم نسخ الرابط' : 'مش قادر أنسخ', ok ? 'ok' : 'err');
+  });
+
+  return () => {
+    document.body.classList.remove('shorts-mode');
+    observer.disconnect();
+    items.forEach(it => it.querySelector('video').pause());
+  };
+}
+
+async function openShortsComments(videoId) {
+  const { data: v } = await supabase.from('videos').select('*, profiles(id,username,display_name,avatar_url)').eq('id', videoId).maybeSingle();
+  if (!v) return;
+  openModal(`<h2>التعليقات</h2><p class="sub">${esc(v.title)}</p>
+    ${state.me ? `<div class="comment-form"><textarea id="scInput" placeholder="اكتب تعليق..." rows="1"></textarea><button class="btn btn-sm btn-primary" id="scSend">تعليق</button></div>`
+      : `<p class="muted small">سجّل دخول عشان تعلّق.</p>`}
+    <div id="scList"></div>`);
+  const list = document.querySelector('#scList');
+  async function load() {
+    const { data } = await supabase.from('comments').select('*, profiles(id,username,display_name,avatar_url)').eq('video_id', videoId).eq('status', 'published').is('parent_id', null).order('created_at', { ascending: false }).limit(50);
+    list.innerHTML = (data || []).length ? data.map(c => `<div class="comment"><a href="#/c/${esc(c.profiles?.username || '')}">${avatarHtml(c.profiles, 34)}</a>
+      <div class="cbody"><div class="cmeta"><b>${esc(c.profiles?.display_name || 'مستخدم')}</b><span>${timeAgo(c.created_at)}</span></div>
+      <div class="ctext">${esc(c.body)}</div></div></div>`).join('') : '<div class="muted small">مفيش تعليقات.</div>';
+  }
+  await load();
+  const send = document.querySelector('#scSend');
+  if (send) send.onclick = async () => {
+    const body = document.querySelector('#scInput').value.trim();
+    if (!body) return;
+    await supabase.from('comments').insert({ video_id: videoId, user_id: state.me.id, body });
+    document.querySelector('#scInput').value = '';
+    load();
+  };
+}

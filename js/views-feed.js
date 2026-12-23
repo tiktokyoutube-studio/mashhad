@@ -180,6 +180,7 @@ export async function renderHome(root) {
       if (offset === 0) grid.innerHTML = emptyState('مفيش فيديوهات لسه', 'ابدأ برفع أول فيديو على مشهد', 'رفع فيديو', '#/upload');
       done = true; loading = false; return;
     }
+    if (offset === 0) grid.innerHTML = '';
     grid.insertAdjacentHTML('beforeend', rows.map(v => videoCard(v)).join(''));
     attachVideoMenus(grid, rowsById);
     offset += rows.length;

@@ -113,6 +113,13 @@ export function thumbUrl(v) {
 }
 
 export function isYoutube(v) { return v?.source === 'youtube' && !!v?.youtube_id; }
+export function isArchive(v) { return v?.source === 'archive' && !!v?.archive_id; }
+export function archiveEmbedUrl(v) {
+  const id = v.archive_id;
+  return v.embed_file
+    ? `https://archive.org/embed/${id}/${encodeURIComponent(v.embed_file)}`
+    : `https://archive.org/embed/${id}`;
+}
 export function ytEmbedUrl(v, { autoplay = false, mute = false } = {}) {
   const q = new URLSearchParams({ rel: '0', modestbranding: '1', playsinline: '1' });
   if (autoplay) q.set('autoplay', '1');

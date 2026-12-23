@@ -2,8 +2,8 @@
 import {
   supabase, state, esc, icon, fmtDur, fmtNum, fmtViews, timeAgo, fmtDate, avatarHtml, thumbUrl,
   publicUrl, videoUrl, hydrateChannels, toast, openModal, confirmDialog, dropdownMenu, copyText, MAX_UPLOAD_BYTES
-} from './lib.js';
-import { createPlayer } from './player.js';
+} from './lib.js?v=1';
+import { createPlayer } from './player.js?v=1';
 
 export const CATEGORIES = [
   { id: 'all', label: 'الكل', icon: 'sparkles' },

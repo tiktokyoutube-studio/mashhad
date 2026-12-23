@@ -26,8 +26,9 @@ export function videoCard(v, { compact = false, showPrivacy = false } = {}) {
   return `<article class="vcard" data-vid="${v.id}">
     <a class="vthumb" href="#/watch/${v.id}" aria-label="${esc(v.title)}">
       ${thumb ? `<img src="${esc(thumb)}" alt="" loading="lazy">` : `<div class="skel" style="height:100%;border-radius:0"></div>`}
-      <span class="dur">${fmtDur(v.duration_seconds)}</span>
-      ${v.is_short ? `<span class="short-badge">${icon('bolt')}شورت</span>` : ''}
+      ${v.source === 'youtube' ? `<span class="short-badge" style="background:linear-gradient(135deg,#ff2d55,#ff7a45)">${icon('play')}يوتيوب</span>`
+        : v.is_short ? `<span class="short-badge">${icon('bolt')}شورت</span>` : ''}
+      ${Number(v.duration_seconds) > 0 ? `<span class="dur">${fmtDur(v.duration_seconds)}</span>` : ''}
       ${showPrivacy && v.visibility !== 'public' ? `<span class="privacy">${v.visibility === 'unlisted' ? 'غير مدرج' : 'خاص'}</span>` : ''}
     </a>
     <div class="vbody">
@@ -469,7 +470,7 @@ export async function renderWatch(root, params) {
           </div>
           <button class="pill" id="shareBtn">${icon('share')} مشاركة</button>
           <button class="pill ${inWatchLater ? 'on' : ''}" id="saveBtn">${icon('save')} حفظ</button>
-          ${video.allow_downloads !== false ? `<button class="pill" id="dlBtn">${icon('download')} تحميل</button>` : ''}
+          ${video.allow_downloads !== false && !isYoutube(video) ? `<button class="pill" id="dlBtn">${icon('download')} تحميل</button>` : ''}
           <button class="pill" id="moreBtn">${icon('more')}</button>
         </div>
       </div>
@@ -489,8 +490,16 @@ export async function renderWatch(root, params) {
   const desc = root.querySelector('#descBox');
   desc.onclick = () => { desc.classList.toggle('collapsed'); desc.querySelector('.more').textContent = desc.classList.contains('collapsed') ? 'عرض المزيد' : 'عرض أقل'; };
 
-  // player
-  const player = createPlayer(root.querySelector('#playerMount'), {
+  // player (uploaded file or official YouTube embed)
+  let player = null;
+  if (isYoutube(video)) {
+    root.querySelector('#playerMount').innerHTML = `<div class="player-wrap" style="aspect-ratio:16/9">
+      <iframe src="${ytEmbedUrl(video)}" title="${esc(video.title)}" style="width:100%;height:100%;border:0"
+        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen loading="lazy"></iframe>
+    </div>`;
+    supabase.rpc('record_view', { p_video: video.id, p_session: state.sessionId, p_source: 'watch' }).then(() => {});
+  }
+  if (!isYoutube(video)) player = createPlayer(root.querySelector('#playerMount'), {
     video, autoplay: state.me ? (state.me.playback?.autoplay !== false) : true, source: 'watch',
     startAt: 0, showTitle: true,
     onEnded: () => { if (state.me?.playback?.autoplay !== false) { const next = root.querySelector('#relatedBox a.side-card'); if (next) location.hash = next.getAttribute('href'); } }
@@ -540,7 +549,7 @@ export async function renderWatch(root, params) {
   root.querySelector('#moreBtn').onclick = e => dropdownMenu(e.currentTarget, [
     { icon: 'clock', label: 'مشاهدة لاحقًا', onClick: () => addToPlaylistKind('watch_later', video.id) },
     { icon: 'save', label: 'حفظ في قائمة', onClick: () => openSaveToPlaylist(video) },
-    ...(video.allow_downloads !== false ? [{ icon: 'download', label: 'تحميل الفيديو', onClick: () => openDownloadSheet(video) }] : []),
+    ...(video.allow_downloads !== false && !isYoutube(video) ? [{ icon: 'download', label: 'تحميل الفيديو', onClick: () => openDownloadSheet(video) }] : []),
     ...(mine ? [{ sep: true }, { icon: 'edit', label: 'تعديل', onClick: () => location.hash = '#/studio?edit=' + video.id }, { icon: 'trash', label: 'حذف', onClick: () => deleteVideoFlow(video) }] : [])
   ]);
 
@@ -553,7 +562,7 @@ export async function renderWatch(root, params) {
 
   // comments
   renderComments(root.querySelector('#commentsSection'), video, mine);
-  return () => player.destroy();
+  return () => player?.destroy();
 }
 
 async function renderComments(mount, video, isOwner) {
@@ -667,7 +676,7 @@ async function renderComments(mount, video, isOwner) {
 export async function renderShorts(root, params) {
   const startId = params.get('id');
   const { data } = await supabase.from('videos').select('*, profiles!videos_owner_fkey(id,username,display_name,avatar_url)')
-    .eq('visibility', 'public').eq('is_short', true).order('published_at', { ascending: false }).limit(30);
+    .eq('visibility', 'public').eq('is_short', true).eq('source', 'upload').order('published_at', { ascending: false }).limit(30);
   let rows = data || [];
   if (!rows.length) {
     root.innerHTML = emptyState('مفيش شورتس لسه', 'ارفع فيديو رأسي أقل من دقيقة وهيظهر هنا', 'رفع شورت', '#/upload', 'bolt');

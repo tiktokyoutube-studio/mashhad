@@ -53,7 +53,7 @@ export function sideCard(v) {
   const ch = v.channel || {};
   const thumb = thumbUrl(v);
   return `<a class="side-card" href="#/watch/${v.id}">
-    <div class="st">${thumb ? `<img src="${esc(thumb)}" alt="" loading="lazy">` : ''}<span class="dur">${fmtDur(v.duration_seconds)}</span></div>
+    <div class="st">${thumb ? `<img src="${esc(thumb)}" alt="" loading="lazy">` : ''}${Number(v.duration_seconds) > 0 ? `<span class="dur">${fmtDur(v.duration_seconds)}</span>` : ''}</div>
     <div class="sinfo">
       <div class="stitle">${esc(v.title)}</div>
       <div class="ssub">${esc(ch.display_name || '')}</div>

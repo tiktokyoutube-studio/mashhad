@@ -496,3 +496,4 @@ table.tbl tr:hover td{background:var(--surface-2)}
 .emb-fallback a{color:#c9b8ff;text-decoration:underline}
 .emb-fallback[hidden]{display:none}
 .player-wrap video{display:block}
+.vthumb .short-badge{max-width:calc(100% - 20px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

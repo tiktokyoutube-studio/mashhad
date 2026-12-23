@@ -3,8 +3,8 @@ import {
   supabase, state, SUPABASE_URL, SUPABASE_ANON, esc, icon, fmtDur, fmtNum, fmtViews, timeAgo, fmtDate,
   avatarHtml, thumbUrl, publicUrl, videoUrl, toast, openModal, confirmDialog, dropdownMenu, copyText,
   MAX_UPLOAD_BYTES, applyTheme, hydrateChannels, loadMe
-} from './lib.js?v=1';
-import { videoCard, emptyState, CATEGORIES, deleteVideoFlow } from './views-feed.js?v=1';
+} from './lib.js?v=2';
+import { videoCard, emptyState, CATEGORIES, deleteVideoFlow } from './views-feed.js?v=2';
 
 // ---------- auth ----------
 export function openAuth(mode = 'login') {
@@ -355,7 +355,7 @@ export async function renderLibrary(root, params) {
   }
 
   if (tab === 'history') {
-    const { data } = await supabase.from('watch_history').select('*, videos(*, profiles(id,username,display_name,avatar_url))').eq('user_id', state.me.id).order('last_watched_at', { ascending: false }).limit(60);
+    const { data } = await supabase.from('watch_history').select('*, videos(*, profiles!videos_owner_fkey(id,username,display_name,avatar_url))').eq('user_id', state.me.id).order('last_watched_at', { ascending: false }).limit(60);
     const rows = (data || []).map(h => ({ ...h.videos, channel: h.videos?.profiles, _pos: h.position_seconds }));
     if (!rows.length) { body.innerHTML = emptyState('سجل المشاهدة فاضي', 'أي فيديو تشغله هيظهر هنا', 'اتفرج على حاجة', '#/', 'history'); return; }
     body.innerHTML = `<div class="row spread" style="margin-bottom:12px"><span class="muted small">${rows.length} فيديو</span>
@@ -372,10 +372,10 @@ export async function renderLibrary(root, params) {
   const kind = tab === 'liked' ? 'liked' : tab === 'saved' ? 'saved' : 'watch_later';
   const pl = (playlists || []).find(p => p.kind === kind);
   if (!pl) { body.innerHTML = emptyState('القائمة مش موجودة', 'جرّب تعمل حساب جديد؟'); return; }
-  const { data: items } = await supabase.from('playlist_items').select('*, videos(*, profiles(id,username,display_name,avatar_url))').eq('playlist_id', pl.id).order('added_at', { ascending: false });
+  const { data: items } = await supabase.from('playlist_items').select('*, videos(*, profiles!videos_owner_fkey(id,username,display_name,avatar_url))').eq('playlist_id', pl.id).order('added_at', { ascending: false });
   let rows = (items || []).map(i => ({ ...i.videos, channel: i.videos?.profiles })).filter(Boolean);
   if (kind === 'liked' && !rows.length) {
-    const { data: likes } = await supabase.from('video_likes').select('*, videos(*, profiles(id,username,display_name,avatar_url))').eq('user_id', state.me.id).eq('value', 1).order('created_at', { ascending: false });
+    const { data: likes } = await supabase.from('video_likes').select('*, videos(*, profiles!videos_owner_fkey(id,username,display_name,avatar_url))').eq('user_id', state.me.id).eq('value', 1).order('created_at', { ascending: false });
     rows = (likes || []).map(l => ({ ...l.videos, channel: l.videos?.profiles })).filter(Boolean);
   }
   body.innerHTML = rows.length ? `<div class="grid">${rows.map(v => videoCard(v)).join('')}</div>`
@@ -386,7 +386,7 @@ export async function renderPlaylist(root, params) {
   const id = params.get('id');
   const { data: pl } = await supabase.from('playlists').select('*, profiles(username,display_name,avatar_url)').eq('id', id).maybeSingle();
   if (!pl) { root.innerHTML = emptyState('القائمة مش موجودة', 'يمكن اتحذفت أو خاصة'); return; }
-  const { data: items } = await supabase.from('playlist_items').select('*, videos(*, profiles(id,username,display_name,avatar_url))').eq('playlist_id', id).order('position');
+  const { data: items } = await supabase.from('playlist_items').select('*, videos(*, profiles!videos_owner_fkey(id,username,display_name,avatar_url))').eq('playlist_id', id).order('position');
   let rows = (items || []).map(i => ({ ...i.videos, channel: i.videos?.profiles })).filter(Boolean);
   const mine = state.me?.id === pl.owner;
   root.innerHTML = `<h1 class="h1">${esc(pl.title)}</h1>

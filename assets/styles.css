@@ -479,3 +479,16 @@ table.tbl tr:hover td{background:var(--surface-2)}
 .ai-form .input{padding:9px 12px;border-radius:11px}
 .ai-thinking{opacity:.7;font-size:12.5px}
 @media (max-width:640px){.ai-fab{bottom:74px;inset-inline-start:12px;padding:10px 14px}.ai-fab span{display:none}.ai-panel{bottom:132px;inset-inline-start:12px}}
+
+/* ===== embedded players (archive.org / youtube) ===== */
+.emb-poster{position:absolute;inset:0;display:grid;place-items:center;cursor:pointer;z-index:2;background:#000}
+.emb-poster img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.82}
+.emb-poster::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,.72),rgba(0,0,0,.15) 55%,rgba(0,0,0,.35))}
+.emb-play{position:relative;z-index:3;width:76px;height:76px;border-radius:50%;background:rgba(124,92,255,.92);display:grid;place-items:center;box-shadow:0 12px 30px rgba(0,0,0,.5);transition:transform .18s}
+.emb-poster:hover .emb-play{transform:scale(1.07)}
+.emb-play svg{width:32px;height:32px;color:#fff;margin-inline-start:4px}
+.emb-note{position:absolute;bottom:12px;inset-inline-start:14px;z-index:3;font-size:12px;color:#fff;opacity:.85}
+.emb-note a{color:#fff;text-decoration:underline}
+.emb-loading{position:absolute;inset:0;display:grid;place-items:center;z-index:1;background:#000;color:#fff}
+.emb-loading .spinner{border-color:rgba(255,255,255,.2);border-top-color:#fff}
+.emb-src{font-size:12px;color:var(--muted);margin-top:8px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}

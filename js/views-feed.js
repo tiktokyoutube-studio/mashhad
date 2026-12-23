@@ -16,7 +16,8 @@ export const CATEGORIES = [
   { id: 'news', label: 'أخبار', icon: 'news' },
   { id: 'sports', label: 'رياضة', icon: 'fire' },
   { id: 'vlog', label: 'فلوق', icon: 'cam' },
-  { id: 'film', label: 'أفلام', icon: 'film' }
+  { id: 'film', label: 'أفلام', icon: 'film' },
+  { id: 'opensource', label: 'مفتوح المصدر', icon: 'globe' }
 ];
 
 // ---------- cards ----------
@@ -27,6 +28,7 @@ export function videoCard(v, { compact = false, showPrivacy = false } = {}) {
     <a class="vthumb" href="#/watch/${v.id}" aria-label="${esc(v.title)}">
       ${thumb ? `<img src="${esc(thumb)}" alt="" loading="lazy">` : `<div class="skel" style="height:100%;border-radius:0"></div>`}
       ${v.source === 'youtube' ? `<span class="short-badge" style="background:linear-gradient(135deg,#ff2d55,#ff7a45)">${icon('play')}يوتيوب</span>`
+        : v.open_source ? `<span class="short-badge" style="background:linear-gradient(135deg,#0f8f6f,#7c5cff)">${icon('globe')}مفتوح</span>`
         : v.is_short ? `<span class="short-badge">${icon('bolt')}شورت</span>` : ''}
       ${Number(v.duration_seconds) > 0 ? `<span class="dur">${fmtDur(v.duration_seconds)}</span>` : ''}
       ${showPrivacy && v.visibility !== 'public' ? `<span class="privacy">${v.visibility === 'unlisted' ? 'غير مدرج' : 'خاص'}</span>` : ''}
@@ -166,7 +168,11 @@ export async function renderHome(root) {
     if (loading || done) return;
     loading = true;
     let rows = [];
-    if (chip === 'all') {
+    if (chip === 'opensource') {
+      const { data, error } = await supabase.rpc('open_source_videos', { p_limit: 12, p_offset: offset });
+      if (error) toast('مشكلة في تحميل المكتبة المفتوحة', 'err');
+      rows = (data || []).map(r => ({ ...r, channel: { display_name: r.channel_name, username: r.channel_username } }));
+    } else if (chip === 'all') {
       const { data, error } = await supabase.rpc('home_feed', { p_limit: 12, p_offset: offset, p_short: false });
       if (error) { console.warn(error.message); toast('مشكلة في تحميل التوصيات', 'err'); }
       rows = data || [];
@@ -478,6 +484,10 @@ export async function renderWatch(root, params) {
       <div class="desc-box collapsed" id="descBox">
         <div style="font-weight:800;margin-bottom:6px">${fmtViews(video.views)} • ${timeAgo(video.published_at)}${video.visibility !== 'public' ? ` • ${video.visibility === 'unlisted' ? 'غير مدرج' : 'خاص'}` : ''}</div>
         <div style="white-space:pre-wrap">${esc(video.description || 'مفيش وصف.')}</div>
+        ${video.open_source ? `<div class="card" style="margin-top:12px;padding:12px 14px;background:var(--surface)">
+          <div class="small" style="font-weight:800">${icon('globe')} فيديو مفتوح المصدر</div>
+          <div class="tiny muted" style="margin-top:6px">الرخصة: ${esc(video.license || 'Creative Commons')}${video.source_url ? ` • <a href="${esc(video.source_url)}" target="_blank" rel="noopener" style="color:var(--brand-2)">الصفحة الأصلية</a>` : ''}</div>
+        </div>` : ''}
         ${(video.tags || []).length ? `<div class="desc-tags">${video.tags.map(t => `<a href="#/search?q=${encodeURIComponent(t)}">#${esc(t)}</a>`).join('')}</div>` : ''}
         <div class="more">عرض المزيد</div>
       </div>

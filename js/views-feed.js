@@ -3,9 +3,9 @@ import {
   supabase, state, esc, icon, fmtDur, fmtNum, fmtViews, timeAgo, fmtDate, avatarHtml, thumbUrl,
   publicUrl, videoUrl, hydrateChannels, toast, openModal, confirmDialog, dropdownMenu, copyText, MAX_UPLOAD_BYTES,
   isYoutube, ytEmbedUrl, isArchive, archiveEmbedUrl
-} from './lib.js?v=12';
-import { loadPool, rankDocs, moderateComment, invalidatePool } from './ai.js?v=12';
-import { createPlayer } from './player.js?v=12';
+} from './lib.js?v=13';
+import { loadPool, rankDocs, moderateComment, invalidatePool } from './ai.js?v=13';
+import { createPlayer } from './player.js?v=13';
 
 export const CATEGORIES = [
   { id: 'all', label: 'الكل', icon: 'sparkles' },
@@ -505,11 +505,31 @@ export async function renderWatch(root, params) {
   // player (uploaded file, official YouTube embed, or archive.org player)
   let player = null;
   if (isArchive(video)) {
+    const poster = thumbUrl(video);
+    const base = archiveEmbedUrl(video);
     root.querySelector('#playerMount').innerHTML = `<div class="player-wrap" style="aspect-ratio:16/9">
-      <iframe src="${archiveEmbedUrl(video)}" title="${esc(video.title)}" style="width:100%;height:100%;border:0"
-        allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe>
+      <div class="emb-loading" id="embLoad"><div class="spinner"></div></div>
+      <iframe id="embFrame" src="${base}" title="${esc(video.title)}" style="width:100%;height:100%;border:0"
+        allow="autoplay; fullscreen" allowfullscreen></iframe>
+      <div class="emb-poster" id="embPoster">
+        ${poster ? `<img src="${esc(poster)}" alt="">` : ''}
+        <button class="emb-play" aria-label="تشغيل">${icon('play')}</button>
+        <div class="emb-note">لو المشغل مش اشتغل، <a href="${esc(video.source_url || ('https://archive.org/details/' + video.archive_id))}" target="_blank" rel="noopener">افتح الفيديو على أرشيف الإنترنت</a></div>
+      </div>
     </div>`;
-    supabase.rpc('record_view', { p_video: video.id, p_session: state.sessionId, p_source: 'watch' }).then(() => {});
+    const frame = root.querySelector('#embFrame');
+    const load = root.querySelector('#embLoad');
+    const posterEl = root.querySelector('#embPoster');
+    const hideLoad = () => { if (load) load.style.display = 'none'; };
+    frame.addEventListener('load', hideLoad);
+    setTimeout(hideLoad, 6000);
+    posterEl.onclick = () => {
+      posterEl.remove();
+      if (load) load.style.display = 'grid';
+      frame.src = base + (base.includes('?') ? '&' : '?') + 'autoplay=1';
+      setTimeout(hideLoad, 6000);
+      supabase.rpc('record_view', { p_video: video.id, p_session: state.sessionId, p_source: 'watch' }).then(() => {});
+    };
   }
   if (isYoutube(video)) {
     root.querySelector('#playerMount').innerHTML = `<div class="player-wrap" style="aspect-ratio:16/9">

@@ -148,9 +148,9 @@ export async function deleteVideoFlow(v) {
 
 // ---------- home ----------
 export async function renderHome(root) {
-  const chip = state.chips || 'all';
+  const chip0 = state.chips || 'all';
   root.innerHTML = `
-    <div class="chip-row">${CATEGORIES.map(c => `<button class="chip ${chip === c.id ? 'active' : ''}" data-cat="${c.id}">${icon(c.icon)} ${c.label}</button>`).join('')}</div>
+    <div class="chip-row">${CATEGORIES.map(c => `<button class="chip ${chip0 === c.id ? 'active' : ''}" data-cat="${c.id}">${icon(c.icon)} ${c.label}</button>`).join('')}</div>
     <div class="grid" id="feedGrid">${skeletonGrid(8)}</div>
     <div id="feedEnd" style="height:40px"></div>`;
 
@@ -168,6 +168,7 @@ export async function renderHome(root) {
     if (loading || done) return;
     loading = true;
     let rows = [];
+    const chip = state.chips || 'all';
     if (chip === 'opensource') {
       const { data, error } = await supabase.rpc('open_source_videos', { p_limit: 12, p_offset: offset });
       if (error) toast('مشكلة في تحميل المكتبة المفتوحة', 'err');

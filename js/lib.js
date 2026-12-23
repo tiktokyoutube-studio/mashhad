@@ -107,7 +107,24 @@ export function avatarHtml(profile, size = 36, cls = '') {
 }
 
 export function thumbUrl(v) {
-  return v?.thumbnail_path ? publicUrl('media', v.thumbnail_path) : '';
+  if (v?.thumbnail_path) return publicUrl('media', v.thumbnail_path);
+  if (v?.youtube_id) return `https://i.ytimg.com/vi/${v.youtube_id}/hqdefault.jpg`;
+  return '';
+}
+
+export function isYoutube(v) { return v?.source === 'youtube' && !!v?.youtube_id; }
+export function ytEmbedUrl(v, { autoplay = false, mute = false } = {}) {
+  const q = new URLSearchParams({ rel: '0', modestbranding: '1', playsinline: '1' });
+  if (autoplay) q.set('autoplay', '1');
+  if (mute) q.set('mute', '1');
+  return `https://www.youtube-nocookie.com/embed/${v.youtube_id}?${q.toString()}`;
+}
+export function parseYoutubeId(input) {
+  const s = String(input || '').trim();
+  const m = s.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/))([A-Za-z0-9_-]{11})/);
+  if (m) return m[1];
+  if (/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
+  return null;
 }
 
 export function videoUrl(v) { return publicUrl('videos', v.storage_path); }

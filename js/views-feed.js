@@ -1,10 +1,11 @@
 // ===== مشهد — feed / watch / shorts / channel / search views =====
 import {
   supabase, state, esc, icon, fmtDur, fmtNum, fmtViews, timeAgo, fmtDate, avatarHtml, thumbUrl,
-  publicUrl, videoUrl, hydrateChannels, toast, openModal, confirmDialog, dropdownMenu, copyText, MAX_UPLOAD_BYTES
-} from './lib.js?v=5';
-import { loadPool, rankDocs, moderateComment, invalidatePool } from './ai.js?v=5';
-import { createPlayer } from './player.js?v=5';
+  publicUrl, videoUrl, hydrateChannels, toast, openModal, confirmDialog, dropdownMenu, copyText, MAX_UPLOAD_BYTES,
+  isYoutube, ytEmbedUrl, isArchive, archiveEmbedUrl
+} from './lib.js?v=12';
+import { loadPool, rankDocs, moderateComment, invalidatePool } from './ai.js?v=12';
+import { createPlayer } from './player.js?v=12';
 
 export const CATEGORIES = [
   { id: 'all', label: 'الكل', icon: 'sparkles' },

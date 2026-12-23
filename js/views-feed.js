@@ -3,9 +3,9 @@ import {
   supabase, state, esc, icon, fmtDur, fmtNum, fmtViews, timeAgo, fmtDate, avatarHtml, thumbUrl,
   publicUrl, videoUrl, hydrateChannels, toast, openModal, confirmDialog, dropdownMenu, copyText, MAX_UPLOAD_BYTES,
   isYoutube, ytEmbedUrl, isArchive, archiveEmbedUrl, archiveStreamUrl
-} from './lib.js?v=16';
-import { loadPool, rankDocs, moderateComment, invalidatePool } from './ai.js?v=16';
-import { createPlayer } from './player.js?v=16';
+} from './lib.js?v=17';
+import { loadPool, rankDocs, moderateComment, invalidatePool } from './ai.js?v=17';
+import { createPlayer } from './player.js?v=17';
 
 export const CATEGORIES = [
   { id: 'all', label: 'الكل', icon: 'sparkles' },

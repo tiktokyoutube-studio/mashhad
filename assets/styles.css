@@ -497,3 +497,4 @@ table.tbl tr:hover td{background:var(--surface-2)}
 .emb-fallback[hidden]{display:none}
 .player-wrap video{display:block}
 .vthumb .short-badge{max-width:calc(100% - 20px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.short-badge.lic{left:auto;right:10px;bottom:10px;border-radius:6px;padding:2px 7px;font-size:11px;max-width:none;opacity:.95}

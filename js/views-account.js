@@ -3,8 +3,8 @@ import {
   supabase, state, SUPABASE_URL, SUPABASE_ANON, esc, icon, fmtDur, fmtNum, fmtViews, timeAgo, fmtDate,
   avatarHtml, thumbUrl, publicUrl, videoUrl, toast, openModal, confirmDialog, dropdownMenu, copyText,
   MAX_UPLOAD_BYTES, applyTheme, hydrateChannels, loadMe
-} from './lib.js?v=2';
-import { videoCard, emptyState, CATEGORIES, deleteVideoFlow } from './views-feed.js?v=2';
+} from './lib.js?v=3';
+import { videoCard, emptyState, CATEGORIES, deleteVideoFlow } from './views-feed.js?v=3';
 
 // ---------- auth ----------
 export function openAuth(mode = 'login') {

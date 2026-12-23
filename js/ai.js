@@ -77,26 +77,66 @@ export function editDistance(a, b) {
 }
 
 // ---------- query understanding ----------
-export function parseQuery(text) {
+const UNIT = '(دقيق[هة]|دقايق|دقيقتين|ثاني[هة]|ثواني)';
+const toSecs = (n, u) => (/ثاني|ثواني/.test(u) ? n : n * 60);
+const escapeRe = str => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+export function parseQuery(text, channels = []) {
   const raw = String(text || '');
   const norm = normalize(raw);
   const filters = { short: null, minDur: null, maxDur: null, sort: 'relevance', channel: null };
-  let working = norm;
+  let working = ' ' + norm + ' ';
 
-  if (/(^|\s)(شورت|شورتس|قصير|راسي|عمودي|reels?|shorts?)(\s|$)/.test(norm)) { filters.short = true; working = working.replace(/(شورت|شورتس|قصير|راسي|عمودي|reels?|shorts?)/g, ' '); }
-  else if (/(فيديو طويل|طويل|عادي)/.test(norm)) { filters.short = false; working = working.replace(/(فيديو طويل|طويل|عادي)/g, ' '); }
+  if (/(^|\s)(شورتس|شورتات|شورت|ريلز|قصير|قصيره|راسي|عمودي|reels?|shorts?)(\s|$)/.test(norm)) {
+    filters.short = true;
+    working = working.replace(/(شورتس|شورتات|شورت|ريلز|قصيره|قصير|راسي|عمودي|reels?|shorts?)/g, ' ');
+  } else if (/(فيديو طويل|طويل|عادي|عادية|عرضي)/.test(norm)) {
+    filters.short = false;
+    working = working.replace(/(فيديو طويل|طويل|عادي|عادية|عرضي)/g, ' ');
+  }
 
-  if (/(اقل من دقيق|تحت دقيق|دقيقه|دقيقتين)/.test(norm)) { filters.maxDur = 120; working = working.replace(/(اقل من دقيق[هة]|تحت دقيق[هة]|دقيق[هة]|دقيقتين)/g, ' '); }
-  if (/(اكتر من 20|اكثر من 20|طويل جدا)/.test(norm)) { filters.minDur = 1200; }
+  let m = norm.match(new RegExp('(اقل من|تحت|اكتر من|اكثر من|فوق|اكبر من)\\s*(\\d{1,3})\\s*' + UNIT));
+  if (m) {
+    const secs = toSecs(parseInt(m[2], 10), m[3]);
+    if (/اقل|تحت/.test(m[1])) filters.maxDur = secs; else filters.minDur = secs;
+    working = working.replace(new RegExp(escapeRe(m[0]), 'g'), ' ');
+  } else {
+    const m2 = norm.match(new RegExp('(\\d{1,3})\\s*' + UNIT));
+    if (m2) { filters.maxDur = toSecs(parseInt(m2[1], 10), m2[2]); working = working.replace(new RegExp(escapeRe(m2[0]), 'g'), ' '); }
+  }
 
-  if (/(احدث|اجدد|اخر فيديو|جديد)/.test(norm)) filters.sort = 'recent';
-  if (/(اكثر مشاهده|مشهور|ترند|رائج|رواج)/.test(norm)) filters.sort = 'views';
+  if (/(احدث|اجدد|اخر فيديو|اخر حاجه|جديد|لسه نازل)/.test(norm)) filters.sort = 'recent';
+  if (/(اكثر مشاهده|اكتر مشاهده|مشهور|ترند|رائج|رواج|شعبيه)/.test(norm)) filters.sort = 'views';
 
-  const chanMatch = raw.match(/قناه\s+(.+)/);
-  if (chanMatch) { filters.channel = normalize(chanMatch[1]).trim(); working = working.replace(/قناه\s+.+/, ' '); }
+  const chanMatch = raw.match(/قناه\s+([^\n,]+)/);
+  if (chanMatch) {
+    filters.channel = normalize(chanMatch[1]).trim();
+    working = working.replace(/قناه\s+.+/, ' ');
+  } else {
+    for (const c of channels) {
+      const nm = normalize(c.display_name || '');
+      const un = normalize(c.username || '');
+      if (nm && nm.length > 2 && norm.includes(nm)) { filters.channel = nm; working = working.replace(new RegExp(escapeRe(nm), 'g'), ' '); break; }
+      if (un && un.length > 2 && norm.includes(un)) { filters.channel = un; working = working.replace(new RegExp(escapeRe(un), 'g'), ' '); break; }
+    }
+  }
 
-  const terms = tokenize(working);
-  return { raw, terms, filters, normalized: norm };
+  const topic = tokenize(working);
+  return { raw, terms: topic, topic, filters, normalized: norm };
+}
+
+// plain-language summary of what the assistant understood
+export function describeIntent(parsed) {
+  const f = parsed.filters || {};
+  const bits = [];
+  bits.push(f.short === true ? 'شورتس' : f.short === false ? 'فيديوهات عادية' : 'فيديوهات');
+  if (parsed.topic && parsed.topic.length) bits.push('عن ' + parsed.topic.slice(0, 4).map(t => `«${t}»`).join(' '));
+  if (f.channel) bits.push('من قناة ' + f.channel);
+  if (f.maxDur) bits.push('مدة أقل من ' + fmtDur(f.maxDur));
+  if (f.minDur) bits.push('مدة أكثر من ' + fmtDur(f.minDur));
+  if (f.sort === 'recent') bits.push('مرتبة بالأحدث');
+  if (f.sort === 'views') bits.push('مرتبة بالأكثر مشاهدة');
+  return bits.join('، ');
 }
 
 // ---------- BM25 ----------
@@ -281,30 +321,48 @@ export function mountAssistant() {
 
   async function ask(text) {
     push(esc(text), 'user');
-    const thinking = push('<span class="ai-thinking">بفكر...</span>');
+    const thinking = push('<span class="ai-thinking">بفهم طلبك...</span>');
     const docs = await loadPool();
-    const { results, terms, parsed } = rankDocs(docs, text);
     thinking.remove();
+    if (!docs.length) return push('لسه مفيش فيديوهات على الموقع — ارفع أول واحد وأنا هدور عليه.');
 
-    if (!docs.length) return push('مفيش فيديوهات على الموقع لسه — ارفع أول واحد وأنا هدور عليه.');
-    if (!results.length) {
-      const alt = rankDocs(docs, { terms: tokenize(text), filters: { ...parsed.filters, sort: 'recent' }, normalized: '' });
-      if (alt.results.length) {
-        push(`مفيش نتيجة مطابقة لكلمة «${esc(text)}» بالظبط، دي أقرب حاجات:${resultList(alt.results)}`);
-      } else {
-        push('مفيش نتايج للطلب ده. جرّب كلمة أبسط أو اطلب «شورتس» أو «الأكثر مشاهدة».');
-      }
-      return;
+    const channels = [...new Map(docs.map(d => [d.owner, { display_name: d.channel_name, username: d.channel_username }])).values()];
+    const parsed = parseQuery(text, channels);
+    const understood = describeIntent(parsed);
+
+    let { results } = rankDocs(docs, parsed);
+    let relaxedNote = '';
+
+    if (!results.length && parsed.filters.channel) {
+      const p2 = { ...parsed, filters: { ...parsed.filters, channel: null } };
+      const r2 = rankDocs(docs, p2);
+      if (r2.results.length) { results = r2.results; relaxedNote = `مفيش حاجة من قناة ${parsed.filters.channel}، فوسّعت البحث لكل القنوات`; }
     }
-    const f = parsed.filters || {};
-    const bits = [];
-    if (f.short === true) bits.push('شورتس');
-    if (f.short === false) bits.push('فيديوهات عادية');
-    if (f.sort === 'recent') bits.push('الأحدث');
-    if (f.sort === 'views') bits.push('الأكثر مشاهدة');
-    const why = bits.length ? ` (${bits.join(' • ')})` : '';
-    push(`لقيت ${results.length} نتيجة${why}:${resultList(results)}
-      <a class="ai-more" href="#/search?q=${encodeURIComponent(text)}">شوف كل النتايج ←</a>`);
+    if (!results.length && (parsed.filters.minDur || parsed.filters.maxDur)) {
+      const p3 = { ...parsed, filters: { ...parsed.filters, minDur: null, maxDur: null } };
+      const r3 = rankDocs(docs, p3);
+      if (r3.results.length) { results = r3.results; relaxedNote = 'مفيش حاجة بالمدة اللي طلبتها، فشلت شرط المدة'; }
+    }
+    if (!results.length && parsed.filters.short !== null) {
+      const p4 = { ...parsed, filters: { ...parsed.filters, short: null } };
+      const r4 = rankDocs(docs, p4);
+      if (r4.results.length) { results = r4.results; relaxedNote = 'مفيش نتايج بالنوع ده، فعرضت النوعين'; }
+    }
+
+    if (results.length) {
+      const head = relaxedNote
+        ? `فهمت إنك بتدور على ${understood}. ${relaxedNote}:`
+        : `فهمت إنك بتدور على ${understood}. لقيت ${results.length} نتيجة:`;
+      return push(`${head}${resultList(results)}
+        <a class="ai-more" href="#/search?q=${encodeURIComponent(text)}">شوف كل النتايج ←</a>`);
+    }
+
+    const newest = [...docs].sort((a, b) => new Date(b.published_at) - new Date(a.published_at)).slice(0, 3);
+    const popular = [...docs].sort((a, b) => Number(b.views) - Number(a.views)).slice(0, 3);
+    const seen = new Set();
+    const suggestions = [...newest, ...popular].filter(d => !seen.has(d.id) && seen.add(d.id));
+    push(`فهمت إنك بتدور على ${understood}، بس مفيش فيديو مطابق لكده دلوقتي. أقرب حاجات على الموقع:${resultList(suggestions)}
+      <div class="tiny muted" style="margin-top:8px">جرّب كلمة أعم (زي «موسيقى» بدل اسم أغنية)، أو اطلب «شورتس» / «الأحدث» / «الأكثر مشاهدة».</div>`);
   }
 
   panel.querySelector('[data-aiclose]').onclick = () => { panel.hidden = true; };

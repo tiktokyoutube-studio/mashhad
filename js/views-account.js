@@ -3,9 +3,9 @@ import {
   supabase, state, SUPABASE_URL, SUPABASE_ANON, esc, icon, fmtDur, fmtNum, fmtViews, timeAgo, fmtDate,
   avatarHtml, thumbUrl, publicUrl, videoUrl, toast, openModal, confirmDialog, dropdownMenu, copyText,
   MAX_UPLOAD_BYTES, applyTheme, hydrateChannels, loadMe
-} from './lib.js?v=4';
-import { videoCard, emptyState, CATEGORIES, deleteVideoFlow } from './views-feed.js?v=4';
-import { suggestMeta, invalidatePool } from './ai.js?v=4';
+} from './lib.js?v=5';
+import { videoCard, emptyState, CATEGORIES, deleteVideoFlow } from './views-feed.js?v=5';
+import { suggestMeta, invalidatePool } from './ai.js?v=5';
 
 // ---------- auth ----------
 export function openAuth(mode = 'login') {
@@ -100,6 +100,7 @@ export async function renderUpload(root) {
             </select>
           </div>
           <div class="switch"><div><div class="switch-label">السماح بالتعليقات</div></div><button class="toggle on" id="tComments" data-on="1"></button></div>
+          <div class="switch"><div><div class="switch-label">السماح بالتحميل</div><div class="switch-hint">لو قفلته، زرار التحميل يختفي</div></div><button class="toggle on" id="tDownload" data-on="1"></button></div>
           <button class="btn btn-primary btn-block" id="publishBtn" style="margin-top:16px" disabled>${icon('upload')} نشر الفيديو</button>
         </div>
       </div>
@@ -113,6 +114,9 @@ export async function renderUpload(root) {
   const pctEl = root.querySelector('#upPct');
   const statusEl = root.querySelector('#upStatus');
   const publishBtn = root.querySelector('#publishBtn');
+  root.querySelector('#tDownload').onclick = e => {
+    const b = e.currentTarget; b.dataset.on = b.dataset.on === '1' ? '0' : '1'; b.classList.toggle('on', b.dataset.on === '1');
+  };
   root.querySelector('#tComments').onclick = e => {
     const b = e.currentTarget; b.dataset.on = b.dataset.on === '1' ? '0' : '1'; b.classList.toggle('on', b.dataset.on === '1');
   };
@@ -220,7 +224,8 @@ export async function renderUpload(root) {
         tags, category: root.querySelector('#tCat').value, visibility: root.querySelector('#tVis').value,
         storage_path: videoPath, thumbnail_path: thumbPath, duration_seconds: Math.round(duration),
         size_bytes: file.size, mime_type: file.type || 'video/mp4', width, height, is_short: isShort,
-        allow_comments: root.querySelector('#tComments').dataset.on === '1'
+        allow_comments: root.querySelector('#tComments').dataset.on === '1',
+        allow_downloads: root.querySelector('#tDownload').dataset.on === '1'
       });
       if (error) throw error;
       bar.style.width = '100%'; pctEl.textContent = '100%';
@@ -265,17 +270,18 @@ export async function renderStudio(root) {
     </div>
     <h2 class="h2">فيديوهاتي</h2>
     <div class="table-wrap"><table class="tbl">
-      <thead><tr><th>الفيديو</th><th>الظهور</th><th>مشاهدات</th><th>لايكات</th><th>تعليقات</th><th>إكمال</th><th>تخطي</th><th>متوسط المشاهدة</th><th>النشر</th><th></th></tr></thead>
+      <thead><tr><th>الفيديو</th><th>الظهور</th><th>مشاهدات</th><th>لايكات</th><th>تعليقات</th><th>تحميلات</th><th>إكمال</th><th>تخطي</th><th>متوسط المشاهدة</th><th>النشر</th><th></th></tr></thead>
       <tbody>${videos.length ? videos.map(v => `<tr>
         <td style="max-width:280px"><a href="#/watch/${v.video_id}" style="font-weight:700">${esc(v.title)}</a></td>
         <td><span class="tag-pill ${v.visibility === 'public' ? 'pub' : v.visibility === 'unlisted' ? 'unl' : 'priv'}">${v.visibility === 'public' ? 'عام' : v.visibility === 'unlisted' ? 'غير مدرج' : 'خاص'}</span></td>
         <td>${fmtNum(v.views)}</td><td>${fmtNum(v.likes)}</td><td>${fmtNum(v.comments_count)}</td>
+        <td>${fmtNum(v.downloads)}</td>
         <td><div class="row" style="gap:8px"><div class="bar"><i style="width:${Math.round(Number(v.completion_rate || 0) * 100)}%"></i></div><span class="tiny muted">${Math.round(Number(v.completion_rate || 0) * 100)}%</span></div></td>
         <td>${Math.round(Number(v.skip_rate || 0) * 100)}%</td>
         <td>${fmtDur(v.avg_seconds)}</td>
         <td class="tiny muted">${fmtDate(v.published_at)}</td>
         <td><button class="icon-btn" data-vedit="${v.video_id}">${icon('more')}</button></td>
-      </tr>`).join('') : `<tr><td colspan="10" class="muted" style="text-align:center;padding:26px">مفيش فيديوهات لسه — ابدأ برفع واحد</td></tr>`}</tbody>
+      </tr>`).join('') : `<tr><td colspan="11" class="muted" style="text-align:center;padding:26px">مفيش فيديوهات لسه — ابدأ برفع واحد</td></tr>`}</tbody>
     </table></div>
     <div class="card" style="margin-top:18px">
       <h3 style="margin:0 0 8px">إزاي بتتحسب الأرقام؟</h3>
@@ -312,8 +318,12 @@ function editVideoModal(v) {
       ${[['public', 'عام'], ['unlisted', 'غير مدرج'], ['private', 'خاص']].map(([k, l]) => `<option value="${k}" ${v.visibility === k ? 'selected' : ''}>${l}</option>`).join('')}
     </select></div>
     <div class="switch"><div><div class="switch-label">السماح بالتعليقات</div></div><button class="toggle ${v.allow_comments ? 'on' : ''}" id="eComments" data-on="${v.allow_comments ? '1' : '0'}"></button></div>
+    <div class="switch"><div><div class="switch-label">السماح بالتحميل</div></div><button class="toggle ${v.allow_downloads !== false ? 'on' : ''}" id="eDownload" data-on="${v.allow_downloads !== false ? '1' : '0'}"></button></div>
     <div class="modal-actions"><button class="btn btn-primary" id="eSave">حفظ</button><button class="btn" data-close>إلغاء</button></div>`, {
     onMount(m, close) {
+      m.querySelector('#eDownload').onclick = e => {
+        const b = e.currentTarget; b.dataset.on = b.dataset.on === '1' ? '0' : '1'; b.classList.toggle('on', b.dataset.on === '1');
+      };
       m.querySelector('#eComments').onclick = e => {
         const b = e.currentTarget; b.dataset.on = b.dataset.on === '1' ? '0' : '1'; b.classList.toggle('on', b.dataset.on === '1');
       };
@@ -324,7 +334,8 @@ function editVideoModal(v) {
           tags: m.querySelector('#eTags').value.split(',').map(t => t.trim()).filter(Boolean).slice(0, 12),
           category: m.querySelector('#eCat').value,
           visibility: m.querySelector('#eVis').value,
-          allow_comments: m.querySelector('#eComments').dataset.on === '1'
+          allow_comments: m.querySelector('#eComments').dataset.on === '1',
+          allow_downloads: m.querySelector('#eDownload').dataset.on === '1'
         };
         const { error } = await supabase.from('videos').update(patch).eq('id', v.id);
         if (error) return toast(error.message, 'err');

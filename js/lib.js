@@ -114,6 +114,12 @@ export function thumbUrl(v) {
 
 export function isYoutube(v) { return v?.source === 'youtube' && !!v?.youtube_id; }
 export function isArchive(v) { return v?.source === 'archive' && !!v?.archive_id; }
+export function archiveStreamUrl(v) {
+  const f = (v?.embed_file || '').trim();
+  if (!v?.archive_id || !/\.mp4$/i.test(f)) return null;
+  return `https://archive.org/download/${encodeURIComponent(v.archive_id)}/${encodeURIComponent(f)}`;
+}
+
 export function archiveEmbedUrl(v) {
   const id = v.archive_id;
   return v.embed_file

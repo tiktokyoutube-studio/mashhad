@@ -1,6 +1,6 @@
 // ===== مشهد — on-site AI: Arabic search brain, assistant, moderation, meta suggestions =====
 // Everything here runs in the browser (or in Postgres for enforcement). No API keys, no external model.
-import { supabase, state, icon, esc, fmtDur, fmtNum, timeAgo, thumbUrl, toast, avatarHtml } from './lib.js?v=17';
+import { supabase, state, icon, esc, fmtDur, fmtNum, timeAgo, thumbUrl, toast, avatarHtml } from './lib.js?v=18';
 
 // ---------- Arabic normalisation ----------
 export function normalize(text) {
@@ -269,8 +269,9 @@ let poolCache = { at: 0, docs: [] };
 export async function loadPool(force = false) {
   if (!force && Date.now() - poolCache.at < 60000 && poolCache.docs.length) return poolCache.docs;
   const { data, error } = await supabase.rpc('search_pool', { p_limit: 300 });
+  const cleanRows = (data || []).filter(r => !r.hidden);
   if (error) { console.warn(error.message); return poolCache.docs; }
-  poolCache = { at: Date.now(), docs: data || [] };
+  poolCache = { at: Date.now(), docs: cleanRows };
   return poolCache.docs;
 }
 export function invalidatePool() { poolCache.at = 0; }

@@ -2,35 +2,76 @@
 import {
   supabase, state, SUPABASE_URL, SUPABASE_ANON, esc, icon, fmtDur, fmtNum, fmtViews, timeAgo, fmtDate,
   avatarHtml, thumbUrl, publicUrl, videoUrl, toast, openModal, confirmDialog, dropdownMenu, copyText,
-  MAX_UPLOAD_BYTES, applyTheme, hydrateChannels, loadMe
-} from './lib.js?v=5';
-import { videoCard, emptyState, CATEGORIES, deleteVideoFlow } from './views-feed.js?v=5';
-import { suggestMeta, invalidatePool } from './ai.js?v=5';
+  MAX_UPLOAD_BYTES, applyTheme, hydrateChannels, loadMe, getAuthProviders
+} from './lib.js?v=6';
+import { videoCard, emptyState, CATEGORIES, deleteVideoFlow } from './views-feed.js?v=6';
+import { suggestMeta, invalidatePool } from './ai.js?v=6';
 
 // ---------- auth ----------
-export function openAuth(mode = 'login') {
+export async function openAuth(mode = 'login', method = 'password') {
+  const providers = await getAuthProviders();
+  const ext = providers.external || {};
+  const googleOn = !!ext.google;
+  const appleOn = !!ext.apple;
+
+  const socialRow = (googleOn || appleOn) ? `<div class="row" style="gap:10px;margin-bottom:14px">
+      ${googleOn ? `<button class="btn grow" id="googleBtn" style="justify-content:center">${icon('globe')} متابعة بجوجل</button>` : ''}
+      ${appleOn ? `<button class="btn grow" id="appleBtn" style="justify-content:center">${icon('lock')} متابعة بآبل</button>` : ''}
+    </div><div class="row" style="gap:10px;align-items:center;margin:0 0 14px"><div class="divider grow" style="margin:0"></div><span class="tiny muted">أو</span><div class="divider grow" style="margin:0"></div></div>` : '';
+
   openModal(`<h2 id="authTitle">${mode === 'login' ? 'تسجيل الدخول' : 'إنشاء حساب جديد'}</h2>
     <p class="sub">${mode === 'login' ? 'ادخل عشان تشترك وتعلّق وترفع فيديوهات' : 'حساب واحد لكل مشهد — قناتك بتتعمل تلقائي'}</p>
+    <div class="chip-row" style="margin-bottom:16px">
+      <button class="chip ${method === 'password' ? 'active' : ''}" data-method="password">بالباسورد</button>
+      <button class="chip ${method === 'magic' ? 'active' : ''}" data-method="magic">رابط سحري / كود</button>
+    </div>
+    ${socialRow}
     <form id="authForm">
-      ${mode === 'signup' ? `<div class="field"><label>الاسم الظاهر</label><input class="input" id="aName" placeholder="اسمك أو اسم القناة" required></div>
-      <div class="field"><label>اسم المستخدم (بالإنجليزي أو العربي بدون مسافات)</label><input class="input" id="aUser" placeholder="mohamed" required></div>` : ''}
+      ${mode === 'signup' && method === 'password' ? `<div class="field"><label>الاسم الظاهر</label><input class="input" id="aName" placeholder="اسمك أو اسم القناة" required></div>
+      <div class="field"><label>اسم المستخدم (بدون مسافات)</label><input class="input" id="aUser" placeholder="mohamed" required></div>` : ''}
       <div class="field"><label>البريد الإلكتروني</label><input class="input" id="aEmail" type="email" placeholder="you@example.com" required autocomplete="email"></div>
-      <div class="field"><label>كلمة السر</label><input class="input" id="aPass" type="password" placeholder="6 حروف على الأقل" required minlength="6" autocomplete="${mode === 'login' ? 'current-password' : 'new-password'}"></div>
-      <button class="btn btn-primary btn-block" id="aSubmit" type="submit">${mode === 'login' ? 'دخول' : 'إنشاء الحساب'}</button>
+      ${method === 'password'
+        ? `<div class="field"><label>كلمة السر</label><input class="input" id="aPass" type="password" placeholder="6 حروف على الأقل" required minlength="6" autocomplete="${mode === 'login' ? 'current-password' : 'new-password'}"></div>`
+        : `<div class="field"><label>هنبعتلك لينك دخول على البريد (وكود 6 أرقام كمان)</label><span class="tiny muted">مفيش باسورد — تدخل من اللينك أو تكتب الكود.</span></div>`}
+      <button class="btn btn-primary btn-block" id="aSubmit" type="submit">${method === 'magic' ? 'ابعتلي لينك الدخول' : mode === 'login' ? 'دخول' : 'إنشاء الحساب'}</button>
     </form>
+    <div id="otpBox" hidden style="margin-top:16px">
+      <div class="field"><label>كود التحقق (6 أرقام)</label><input class="input" id="otpCode" inputmode="numeric" maxlength="6" placeholder="123456"></div>
+      <button class="btn btn-primary btn-block" id="otpVerify">تأكيد الكود</button>
+      <p class="tiny muted" style="margin-top:8px">لو مفيش كود في البريد: الخطة المجانية بتحدد عدد رسايل قليل في الساعة — استنى شوية أو استخدم الباسورد.</p>
+    </div>
     <div class="row" style="justify-content:center;margin-top:16px;gap:6px">
       <span class="muted small">${mode === 'login' ? 'معندكش حساب؟' : 'عندك حساب؟'}</span>
       <button class="small" id="switchAuth" style="color:var(--brand-2);font-weight:800">${mode === 'login' ? 'سجّل حساب جديد' : 'ادخل بحسابك'}</button>
     </div>`, {
     onMount(m, close) {
+      m.querySelectorAll('[data-method]').forEach(b => b.onclick = () => { close(); openAuth(mode, b.dataset.method); });
+      m.querySelector('#switchAuth').onclick = () => { close(); openAuth(mode === 'login' ? 'signup' : 'login', method); };
+      m.querySelector('#googleBtn')?.addEventListener('click', () => {
+        supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } });
+      });
+      m.querySelector('#appleBtn')?.addEventListener('click', () => {
+        supabase.auth.signInWithOAuth({ provider: 'apple', options: { redirectTo: location.origin + location.pathname } });
+      });
+
       const form = m.querySelector('#authForm');
-      m.querySelector('#switchAuth').onclick = () => { close(); openAuth(mode === 'login' ? 'signup' : 'login'); };
       form.onsubmit = async e => {
         e.preventDefault();
         const email = m.querySelector('#aEmail').value.trim();
-        const pass = m.querySelector('#aPass').value;
         const btn = m.querySelector('#aSubmit');
         btn.disabled = true; btn.textContent = 'لحظة...';
+        const reset = () => { btn.disabled = false; btn.textContent = method === 'magic' ? 'ابعتلي لينك الدخول' : mode === 'login' ? 'دخول' : 'إنشاء الحساب'; };
+
+        if (method === 'magic') {
+          const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: true } });
+          reset();
+          if (error) return toast(error.message, 'err');
+          m.querySelector('#otpBox').hidden = false;
+          toast('بعتنالك لينك وكود على البريد', 'ok');
+          return;
+        }
+
+        const pass = m.querySelector('#aPass').value;
         let error;
         if (mode === 'login') {
           ({ error } = await supabase.auth.signInWithPassword({ email, password: pass }));
@@ -39,12 +80,24 @@ export function openAuth(mode = 'login') {
           const display = (m.querySelector('#aName').value || '').trim();
           ({ error } = await supabase.auth.signUp({ email, password: pass, options: { data: { username, display_name: display } } }));
         }
-        if (error) { btn.disabled = false; btn.textContent = mode === 'login' ? 'دخول' : 'إنشاء الحساب'; return toast(error.message, 'err'); }
+        if (error) { reset(); return toast(error.message, 'err'); }
         await loadMe();
         toast(mode === 'login' ? 'أهلاً بيك 👋' : 'تم إنشاء الحساب 🎉', 'ok');
         close();
         window.dispatchEvent(new CustomEvent('mashhad:auth'));
         if (mode === 'signup') location.hash = '#/settings?tab=channel';
+      };
+
+      m.querySelector('#otpVerify').onclick = async () => {
+        const token = m.querySelector('#otpCode').value.trim();
+        const email = m.querySelector('#aEmail').value.trim();
+        if (!token || !email) return toast('اكتب البريد والكود', 'err');
+        const { error } = await supabase.auth.verifyOtp({ email, token, type: 'email' });
+        if (error) return toast(error.message, 'err');
+        await loadMe();
+        close();
+        toast('تم الدخول ✅', 'ok');
+        window.dispatchEvent(new CustomEvent('mashhad:auth'));
       };
     }
   });

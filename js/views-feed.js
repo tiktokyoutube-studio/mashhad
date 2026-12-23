@@ -2,8 +2,8 @@
 import {
   supabase, state, esc, icon, fmtDur, fmtNum, fmtViews, timeAgo, fmtDate, avatarHtml, thumbUrl,
   publicUrl, videoUrl, hydrateChannels, toast, openModal, confirmDialog, dropdownMenu, copyText, MAX_UPLOAD_BYTES
-} from './lib.js?v=1';
-import { createPlayer } from './player.js?v=1';
+} from './lib.js?v=2';
+import { createPlayer } from './player.js?v=2';
 
 export const CATEGORIES = [
   { id: 'all', label: 'الكل', icon: 'sparkles' },
@@ -353,7 +353,7 @@ export async function renderChannel(root, params) {
 export async function renderWatch(root, params) {
   const id = params.get('id');
   root.innerHTML = `<div class="watch"><div class="watch-main"><div class="skel" style="aspect-ratio:16/9;border-radius:18px"></div></div><div class="watch-side"></div></div>`;
-  const { data: video } = await supabase.from('videos').select('*, profiles(id,username,display_name,avatar_url)').eq('id', id).maybeSingle();
+  const { data: video } = await supabase.from('videos').select('*, profiles!videos_owner_fkey(id,username,display_name,avatar_url)').eq('id', id).maybeSingle();
   if (!video) {
     root.innerHTML = `<div class="empty">${icon('lock')}<h3>الفيديو مش متاح</h3><p>يمكن اتحذف أو خاص بصاحبه.</p><a class="btn btn-primary" href="#/" style="margin-top:12px">الرئيسية</a></div>`;
     return;
@@ -523,7 +523,7 @@ async function renderComments(mount, video, isOwner) {
   async function loadComments() {
     const list = mount.querySelector('#cList');
     const { data, error } = await supabase.from('comments')
-      .select('*, profiles(id,username,display_name,avatar_url)')
+      .select('*, profiles!videos_owner_fkey(id,username,display_name,avatar_url)')
       .eq('video_id', video.id).order('created_at', { ascending: false }).limit(300);
     if (error) { list.innerHTML = `<div class="muted small">${esc(error.message)}</div>`; return; }
     const rows = data || [];
@@ -595,7 +595,7 @@ async function renderComments(mount, video, isOwner) {
 // ---------- shorts ----------
 export async function renderShorts(root, params) {
   const startId = params.get('id');
-  const { data } = await supabase.from('videos').select('*, profiles(id,username,display_name,avatar_url)')
+  const { data } = await supabase.from('videos').select('*, profiles!videos_owner_fkey(id,username,display_name,avatar_url)')
     .eq('visibility', 'public').eq('is_short', true).order('published_at', { ascending: false }).limit(30);
   let rows = data || [];
   if (!rows.length) {
@@ -695,7 +695,7 @@ export async function renderShorts(root, params) {
 }
 
 async function openShortsComments(videoId) {
-  const { data: v } = await supabase.from('videos').select('*, profiles(id,username,display_name,avatar_url)').eq('id', videoId).maybeSingle();
+  const { data: v } = await supabase.from('videos').select('*, profiles!videos_owner_fkey(id,username,display_name,avatar_url)').eq('id', videoId).maybeSingle();
   if (!v) return;
   openModal(`<h2>التعليقات</h2><p class="sub">${esc(v.title)}</p>
     ${state.me ? `<div class="comment-form"><textarea id="scInput" placeholder="اكتب تعليق..." rows="1"></textarea><button class="btn btn-sm btn-primary" id="scSend">تعليق</button></div>`
@@ -703,7 +703,7 @@ async function openShortsComments(videoId) {
     <div id="scList"></div>`);
   const list = document.querySelector('#scList');
   async function load() {
-    const { data } = await supabase.from('comments').select('*, profiles(id,username,display_name,avatar_url)').eq('video_id', videoId).eq('status', 'published').is('parent_id', null).order('created_at', { ascending: false }).limit(50);
+    const { data } = await supabase.from('comments').select('*, profiles!videos_owner_fkey(id,username,display_name,avatar_url)').eq('video_id', videoId).eq('status', 'published').is('parent_id', null).order('created_at', { ascending: false }).limit(50);
     list.innerHTML = (data || []).length ? data.map(c => `<div class="comment"><a href="#/c/${esc(c.profiles?.username || '')}">${avatarHtml(c.profiles, 34)}</a>
       <div class="cbody"><div class="cmeta"><b>${esc(c.profiles?.display_name || 'مستخدم')}</b><span>${timeAgo(c.created_at)}</span></div>
       <div class="ctext">${esc(c.body)}</div></div></div>`).join('') : '<div class="muted small">مفيش تعليقات.</div>';

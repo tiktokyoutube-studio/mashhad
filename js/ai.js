@@ -1,0 +1,324 @@
+// ===== مشهد — on-site AI: Arabic search brain, assistant, moderation, meta suggestions =====
+// Everything here runs in the browser (or in Postgres for enforcement). No API keys, no external model.
+import { supabase, state, icon, esc, fmtDur, fmtNum, timeAgo, thumbUrl, toast, avatarHtml } from './lib.js';
+
+// ---------- Arabic normalisation ----------
+export function normalize(text) {
+  return String(text || '')
+    .toLowerCase()
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, '')      // tashkeel + tatweel
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/[ةۀ]/g, 'ه')
+    .replace(/[ىئ]/g, 'ي')
+    .replace(/ؤ/g, 'و')
+    .replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function tokenize(text) {
+  return normalize(text).split(' ').filter(t => t.length > 1 && !STOP.has(t));
+}
+
+const STOP = new Set(['من', 'في', 'على', 'عن', 'مع', 'الي', 'اللي', 'هو', 'هي', 'انا', 'انت', 'كل', 'بس', 'او', 'و', 'ثم', 'دي', 'ده', 'عشان', 'علشان', 'لو', 'كان', 'فيه', 'فيها', 'ازاي', 'ايه', 'مين', 'كام', 'the', 'and', 'for', 'with', 'a', 'an', 'to', 'of', 'in']);
+
+// ---------- synonym graph (Arabic colloquial + standard) ----------
+const SYN = {
+  موسيقى: ['اغاني', 'اغنيه', 'طرب', 'مزيكا', 'اناشيد', 'صوت', 'موسيقي'],
+  اغاني: ['موسيقى', 'طرب', 'مزيكا'],
+  شورت: ['شورتس', 'قصير', 'ريلز', 'reels', 'shorts', 'راسي', 'عمودي'],
+  تعليم: ['شرح', 'درس', 'دروس', 'كورس', 'مذاكره', 'دراسه', 'محاضره', 'تعلم'],
+  برمجه: ['كود', 'برمجة', 'بايثون', 'جافا', 'ويب', 'تطبيقات', 'برمجيات'],
+  العاب: ['جيمز', 'لعب', 'بلايستيشن', 'game', 'games', 'جيمنج'],
+  تقنيه: ['تكنولوجيا', 'موبايل', 'هاتف', 'لابتوب', 'كمبيوتر', 'اجهزه', 'تطبيقات'],
+  رياضه: ['كوره', 'ماتش', 'ملعب', 'تمارين', 'جيم', 'فتنس', 'رياضة'],
+  كوميديا: ['ضحك', 'ميمز', 'نكت', 'كوميدي', 'تسلية'],
+  افلام: ['فيلم', 'سينما', 'مسلسل', 'مشاهده'],
+  طبخ: ['اكل', 'وصفات', 'مطبخ', 'حلويات', 'طعام'],
+  دراسه: ['مذاكره', 'امتحان', 'ثانويه', 'اعدادي', 'ملخص', 'مراجعه'],
+  جديد: ['احدث', 'اخر', 'لسه', 'new'],
+  مشهور: ['ترند', 'رائج', 'اكثر مشاهده', 'رواج', 'trending']
+};
+const SYN_INDEX = (() => {
+  const m = new Map();
+  for (const [key, list] of Object.entries(SYN)) {
+    const all = [key, ...list];
+    for (const w of all) {
+      const k = normalize(w);
+      if (!m.has(k)) m.set(k, new Set());
+      all.forEach(x => m.get(k).add(normalize(x)));
+    }
+  }
+  return m;
+})();
+
+export function expandTerm(term) {
+  const n = normalize(term);
+  const set = SYN_INDEX.get(n);
+  return set ? [...set] : [n];
+}
+
+// ---------- fuzzy ----------
+export function editDistance(a, b) {
+  if (a === b) return 0;
+  if (Math.abs(a.length - b.length) > 2) return 99;
+  const dp = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = dp[0];
+    dp[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const tmp = dp[j];
+      dp[j] = Math.min(dp[j] + 1, dp[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = tmp;
+    }
+  }
+  return dp[b.length];
+}
+
+// ---------- query understanding ----------
+export function parseQuery(text) {
+  const raw = String(text || '');
+  const norm = normalize(raw);
+  const filters = { short: null, minDur: null, maxDur: null, sort: 'relevance', channel: null };
+  let working = norm;
+
+  if (/(^|\s)(شورت|شورتس|قصير|راسي|عمودي|reels?|shorts?)(\s|$)/.test(norm)) { filters.short = true; working = working.replace(/(شورت|شورتس|قصير|راسي|عمودي|reels?|shorts?)/g, ' '); }
+  else if (/(فيديو طويل|طويل|عادي)/.test(norm)) { filters.short = false; working = working.replace(/(فيديو طويل|طويل|عادي)/g, ' '); }
+
+  if (/(اقل من دقيق|تحت دقيق|دقيقه|دقيقتين)/.test(norm)) { filters.maxDur = 120; working = working.replace(/(اقل من دقيق[هة]|تحت دقيق[هة]|دقيق[هة]|دقيقتين)/g, ' '); }
+  if (/(اكتر من 20|اكثر من 20|طويل جدا)/.test(norm)) { filters.minDur = 1200; }
+
+  if (/(احدث|اجدد|اخر فيديو|جديد)/.test(norm)) filters.sort = 'recent';
+  if (/(اكثر مشاهده|مشهور|ترند|رائج|رواج)/.test(norm)) filters.sort = 'views';
+
+  const chanMatch = raw.match(/قناه\s+(.+)/);
+  if (chanMatch) { filters.channel = normalize(chanMatch[1]).trim(); working = working.replace(/قناه\s+.+/, ' '); }
+
+  const terms = tokenize(working);
+  return { raw, terms, filters, normalized: norm };
+}
+
+// ---------- BM25 ----------
+const FIELDS = [['title', 3.0], ['description', 1.0], ['tags', 2.2], ['channel', 1.4]];
+
+function docText(doc, field) {
+  if (field === 'tags') return normalize((doc.tags || []).join(' '));
+  if (field === 'channel') return normalize(doc.channel_name || doc.channel?.display_name || '');
+  return normalize(doc[field] || '');
+}
+
+export function rankDocs(docs, query) {
+  const parsed = typeof query === 'string' ? parseQuery(query) : query;
+  let terms = [];
+  parsed.terms.forEach(t => { terms.push(...expandTerm(t)); });
+  terms = [...new Set(terms)].filter(Boolean);
+
+  // fuzzy repair: unknown terms borrow the closest vocabulary word
+  const vocab = new Set();
+  docs.forEach(d => FIELDS.forEach(([f]) => docText(d, f).split(' ').forEach(w => { if (w.length > 2) vocab.add(w); })));
+  const repaired = [];
+  for (const t of terms) {
+    if (vocab.has(t) || t.length < 4) { repaired.push(t); continue; }
+    let best = null, bestD = 3;
+    for (const v of vocab) {
+      if (Math.abs(v.length - t.length) > 1) continue;
+      const d = editDistance(t, v);
+      if (d < bestD) { bestD = d; best = v; if (d === 0) break; }
+    }
+    repaired.push(bestD <= 1 && best ? best : t);
+  }
+  const finalTerms = [...new Set(repaired)];
+
+  const N = docs.length || 1;
+  const df = {};
+  finalTerms.forEach(t => { df[t] = docs.filter(d => FIELDS.some(([f]) => docText(d, f).includes(t))).length; });
+
+  const scored = docs.map(doc => {
+    let score = 0;
+    const lengths = {};
+    FIELDS.forEach(([f]) => { lengths[f] = docText(doc, f).split(' ').length || 1; });
+    const avgLen = 8;
+    for (const t of finalTerms) {
+      const idf = Math.log(1 + (N - (df[t] || 0) + 0.5) / ((df[t] || 0) + 0.5));
+      for (const [field, weight] of FIELDS) {
+        const text = docText(doc, field);
+        if (!text) continue;
+        let tf = 0;
+        text.split(' ').forEach(w => { if (w === t) tf += 1; else if (w.startsWith(t) && t.length > 2) tf += 0.5; });
+        if (!tf) continue;
+        const k1 = 1.2, b = 0.75;
+        const denom = tf + k1 * (1 - b + b * (lengths[field] / avgLen));
+        score += weight * idf * ((tf * (k1 + 1)) / denom);
+      }
+    }
+    // light popularity prior so ties break sensibly
+    score += Math.log(1 + Number(doc.views || 0)) * 0.05;
+    return { doc, score };
+  });
+
+  let out = scored;
+  if (finalTerms.length) out = out.filter(s => s.score > 0.01);
+  const f = parsed.filters || {};
+  if (f.short === true) out = out.filter(s => s.doc.is_short);
+  if (f.short === false) out = out.filter(s => !s.doc.is_short);
+  if (f.maxDur) out = out.filter(s => Number(s.doc.duration_seconds || 0) <= f.maxDur);
+  if (f.minDur) out = out.filter(s => Number(s.doc.duration_seconds || 0) >= f.minDur);
+  if (f.channel) out = out.filter(s => normalize(s.doc.channel_name || '').includes(f.channel) || normalize(s.doc.channel_username || '').includes(f.channel));
+
+  if (f.sort === 'recent') out.sort((a, b) => new Date(b.doc.published_at) - new Date(a.doc.published_at));
+  else if (f.sort === 'views') out.sort((a, b) => Number(b.doc.views) - Number(a.doc.views));
+  else out.sort((a, b) => b.score - a.score);
+
+  return { results: out.map(s => s.doc), terms: finalTerms, parsed };
+}
+
+// ---------- comment moderation (client hint; Postgres enforces) ----------
+const SPAM_WORDS = ['قرض', 'قروض', 'ربح سريع', 'استثمار مضمون', 'عمل من البيت', 'اشترك في قناتي', 'زوروا قناتي', 'كازينو', 'مراهنات', 'كريبتو', 'كسب فلوس', 'رقم واتساب', 'casino', 'loan', 'crypto', 'forex'];
+
+export function moderateComment(text) {
+  const reasons = [];
+  const t = String(text || '');
+  if ((t.match(/https?:\/\/|www\.|t\.me\/|wa\.me\//g) || []).length >= 2) reasons.push('روابط متعددة');
+  if (/(.)\1{6,}/.test(t)) reasons.push('تكرار حروف');
+  const n = normalize(t);
+  if (SPAM_WORDS.some(w => n.includes(normalize(w)))) reasons.push('كلمات دعائية');
+  if (t.length > 1200) reasons.push('طول مبالغ');
+  if ((t.match(/[\u{1F300}-\u{1FAFF}]/gu) || []).length > 12) reasons.push('إيموجي مبالغ');
+  return { flagged: reasons.length > 0, reasons };
+}
+
+// ---------- upload metadata suggestions ----------
+export function suggestMeta(filename, { duration = 0, isShort = false, channel = '' } = {}) {
+  const base = String(filename || '').replace(/\.[^.]+$/, '').replace(/[_\-+.]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const clean = base.replace(/\b(1080p|720p|480p|4k|final|export|output|vid|video|clip|untitled|download)\b/gi, '').replace(/\s+/g, ' ').trim();
+  const title = (clean || base || 'فيديو جديد').slice(0, 90);
+
+  const n = normalize(`${clean} ${filename}`);
+  const tags = new Set();
+  for (const [key, list] of Object.entries(SYN)) {
+    if (n.includes(normalize(key)) || list.some(w => n.includes(normalize(w)))) tags.add(key);
+  }
+  tokenize(clean).slice(0, 4).forEach(w => { if (w.length > 2) tags.add(w); });
+  if (isShort) tags.add('شورتس');
+
+  const descLines = [
+    `${title}.`,
+    '',
+    isShort ? 'شورت قصير على مشهد — اسحب لفوق تشوف اللي بعده.' : `فيديو على قناة ${channel || 'مشهد'}.`,
+    duration ? `المدة: ${fmtDur(duration)}.` : '',
+    '',
+    'اكتب هنا تفاصيل أكتر (الموضوع، الفصول، الروابط) — الوصف بيساعد البحث والتوصيات يلاقوا الفيديو الصح.'
+  ].filter(l => l !== undefined);
+
+  return { title, description: descLines.join('\n'), tags: [...tags].slice(0, 8), isShort };
+}
+
+// ---------- pool cache ----------
+let poolCache = { at: 0, docs: [] };
+export async function loadPool(force = false) {
+  if (!force && Date.now() - poolCache.at < 60000 && poolCache.docs.length) return poolCache.docs;
+  const { data, error } = await supabase.rpc('search_pool', { p_limit: 300 });
+  if (error) { console.warn(error.message); return poolCache.docs; }
+  poolCache = { at: Date.now(), docs: data || [] };
+  return poolCache.docs;
+}
+export function invalidatePool() { poolCache.at = 0; }
+
+// ---------- assistant UI ----------
+export function mountAssistant() {
+  if (document.getElementById('aiFab')) return;
+  const fab = document.createElement('button');
+  fab.id = 'aiFab';
+  fab.className = 'ai-fab';
+  fab.setAttribute('aria-label', 'مساعد مشهد');
+  fab.innerHTML = `${icon('sparkles')}<span>مساعد مشهد</span>`;
+
+  const panel = document.createElement('div');
+  panel.className = 'ai-panel';
+  panel.hidden = true;
+  panel.innerHTML = `
+    <div class="ai-head">
+      <div class="row" style="gap:9px"><span class="ai-dot">${icon('sparkles')}</span>
+        <div><div style="font-weight:800">مساعد مشهد</div><div class="tiny muted">بحث ذكي بالعربي — من غير أي مفتاح API</div></div>
+      </div>
+      <button class="icon-btn" data-aiclose aria-label="إغلاق">${icon('x')}</button>
+    </div>
+    <div class="ai-body" id="aiBody">
+      <div class="ai-msg bot">أهلاً! اسألني أي حاجة: «شورتس موسيقى»، «أحدث فيديوهات تعليم»، «فيديوهات قناة نور»، «الأكثر مشاهدة».</div>
+    </div>
+    <div class="ai-chips">
+      <button class="chip" data-aiq="شورتس">شورتس</button>
+      <button class="chip" data-aiq="أحدث الفيديوهات">الأحدث</button>
+      <button class="chip" data-aiq="الأكثر مشاهدة">الأكثر مشاهدة</button>
+      <button class="chip" data-aiq="فيديوهات تعليم">تعليم</button>
+    </div>
+    <form class="ai-form" id="aiForm">
+      <input class="input" id="aiInput" placeholder="اكتب طلبك..." autocomplete="off">
+      <button class="btn btn-primary btn-sm" type="submit" aria-label="إرسال">${icon('search')}</button>
+    </form>`;
+
+  document.body.appendChild(fab);
+  document.body.appendChild(panel);
+  const body = panel.querySelector('#aiBody');
+
+  const push = (html, who = 'bot') => {
+    const el = document.createElement('div');
+    el.className = 'ai-msg ' + who;
+    el.innerHTML = html;
+    body.appendChild(el);
+    body.scrollTop = body.scrollHeight;
+    return el;
+  };
+
+  const resultList = rows => rows.slice(0, 5).map(v => `<a class="ai-res" href="#/watch/${v.id}">
+      <div class="ai-thumb">${v.thumbnail_path ? `<img src="${esc(thumbUrl(v))}" alt="">` : ''}</div>
+      <div style="min-width:0">
+        <div class="ai-rt">${esc(v.title)}</div>
+        <div class="tiny muted">${esc(v.channel_name || '')} • ${fmtDur(v.duration_seconds)} • ${fmtNum(v.views)} مشاهدة</div>
+      </div>
+    </a>`).join('');
+
+  async function ask(text) {
+    push(esc(text), 'user');
+    const thinking = push('<span class="ai-thinking">بفكر...</span>');
+    const docs = await loadPool();
+    const { results, terms, parsed } = rankDocs(docs, text);
+    thinking.remove();
+
+    if (!docs.length) return push('مفيش فيديوهات على الموقع لسه — ارفع أول واحد وأنا هدور عليه.');
+    if (!results.length) {
+      const alt = rankDocs(docs, { terms: tokenize(text), filters: { ...parsed.filters, sort: 'recent' }, normalized: '' });
+      if (alt.results.length) {
+        push(`مفيش نتيجة مطابقة لكلمة «${esc(text)}» بالظبط، دي أقرب حاجات:${resultList(alt.results)}`);
+      } else {
+        push('مفيش نتايج للطلب ده. جرّب كلمة أبسط أو اطلب «شورتس» أو «الأكثر مشاهدة».');
+      }
+      return;
+    }
+    const f = parsed.filters || {};
+    const bits = [];
+    if (f.short === true) bits.push('شورتس');
+    if (f.short === false) bits.push('فيديوهات عادية');
+    if (f.sort === 'recent') bits.push('الأحدث');
+    if (f.sort === 'views') bits.push('الأكثر مشاهدة');
+    const why = bits.length ? ` (${bits.join(' • ')})` : '';
+    push(`لقيت ${results.length} نتيجة${why}:${resultList(results)}
+      <a class="ai-more" href="#/search?q=${encodeURIComponent(text)}">شوف كل النتايج ←</a>`);
+  }
+
+  panel.querySelector('[data-aiclose]').onclick = () => { panel.hidden = true; };
+  panel.querySelectorAll('[data-aiq]').forEach(b => b.onclick = () => ask(b.dataset.aiq));
+  panel.querySelector('#aiForm').onsubmit = e => {
+    e.preventDefault();
+    const input = panel.querySelector('#aiInput');
+    const v = input.value.trim();
+    if (!v) return;
+    input.value = '';
+    ask(v);
+  };
+  fab.onclick = () => {
+    panel.hidden = !panel.hidden;
+    if (!panel.hidden) setTimeout(() => panel.querySelector('#aiInput').focus(), 60);
+  };
+}

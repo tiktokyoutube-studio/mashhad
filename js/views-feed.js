@@ -2,8 +2,9 @@
 import {
   supabase, state, esc, icon, fmtDur, fmtNum, fmtViews, timeAgo, fmtDate, avatarHtml, thumbUrl,
   publicUrl, videoUrl, hydrateChannels, toast, openModal, confirmDialog, dropdownMenu, copyText, MAX_UPLOAD_BYTES
-} from './lib.js?v=3';
-import { createPlayer } from './player.js?v=3';
+} from './lib.js?v=4';
+import { loadPool, rankDocs, moderateComment, invalidatePool } from './ai.js?v=4';
+import { createPlayer } from './player.js?v=4';
 
 export const CATEGORIES = [
   { id: 'all', label: 'الكل', icon: 'sparkles' },
@@ -241,11 +242,20 @@ export async function renderSearch(root, params) {
     });
   };
 
-  const { data, error } = await supabase.rpc('search_videos', { p_q: q, p_sort: sort, p_duration: dur, p_period: period, p_limit: 40, p_offset: 0 });
   const grid = root.querySelector('#searchGrid');
-  if (error) { grid.innerHTML = emptyState('حصل خطأ في البحث', error.message); return; }
-  let rows = await hydrateChannels(data || []);
-  if (!rows.length) { grid.innerHTML = emptyState('مفيش نتايج', 'جرّب كلمات تانية أو فلتر مختلف', null, null, 'search'); return; }
+  const docs = await loadPool();
+  let text = q || '';
+  if (sort === 'date') text += ' الأحدث';
+  if (sort === 'views') text += ' الأكثر مشاهدة';
+  if (dur === 'short') text += ' أقل من دقيقة';
+  if (dur === 'long') text += ' فيديو طويل';
+  let ranked = rankDocs(docs, text).results;
+  if (period !== 'any') {
+    const days = { day: 1, week: 7, month: 30, year: 365 }[period] || 3650;
+    ranked = ranked.filter(r => (Date.now() - new Date(r.published_at).getTime()) < days * 86400000);
+  }
+  let rows = ranked.map(r => ({ ...r, channel: { display_name: r.channel_name, username: r.channel_username, id: r.owner } }));
+  if (!rows.length) { grid.innerHTML = emptyState('مفيش نتايج', 'جرّب كلمات تانية أو فلتر مختلف — البحث بيفهم العربي والمرادفات', null, null, 'search'); return; }
   const map = new Map(rows.map(r => [r.id, r]));
   grid.innerHTML = rows.map(v => videoCard(v)).join('');
   attachVideoMenus(grid, map);
@@ -510,9 +520,10 @@ async function renderComments(mount, video, isOwner) {
     formBox.querySelector('#cSend').onclick = async () => {
       const body = input.value.trim();
       if (!body) return;
+      const mod = moderateComment(body);
       const { error } = await supabase.from('comments').insert({ video_id: video.id, user_id: state.me.id, body });
       if (error) return toast('مش قادر أضيف التعليق', 'err');
-      toast('تم إضافة التعليق', 'ok');
+      toast(mod.flagged ? 'التعليق اتحوّل للمراجعة التلقائية' : 'تم إضافة التعليق', mod.flagged ? '' : 'ok');
       input.value = ''; acts.hidden = true; input.style.height = 'auto';
       loadComments();
     };

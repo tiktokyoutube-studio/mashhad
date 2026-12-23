@@ -3,9 +3,9 @@ import {
   supabase, state, SUPABASE_URL, SUPABASE_ANON, esc, icon, fmtDur, fmtNum, fmtViews, timeAgo, fmtDate,
   avatarHtml, thumbUrl, publicUrl, videoUrl, toast, openModal, confirmDialog, dropdownMenu, copyText,
   MAX_UPLOAD_BYTES, applyTheme, hydrateChannels, loadMe, getAuthProviders, parseYoutubeId
-} from './lib.js?v=12';
-import { videoCard, emptyState, CATEGORIES, deleteVideoFlow } from './views-feed.js?v=12';
-import { suggestMeta, invalidatePool } from './ai.js?v=12';
+} from './lib.js?v=13';
+import { videoCard, emptyState, CATEGORIES, deleteVideoFlow } from './views-feed.js?v=13';
+import { suggestMeta, invalidatePool } from './ai.js?v=13';
 
 // ---------- auth ----------
 export async function openAuth(mode = 'login', method = 'password') {

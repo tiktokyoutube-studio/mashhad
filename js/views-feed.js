@@ -476,7 +476,7 @@ export async function renderWatch(root, params) {
           </div>
           <button class="pill" id="shareBtn">${icon('share')} مشاركة</button>
           <button class="pill ${inWatchLater ? 'on' : ''}" id="saveBtn">${icon('save')} حفظ</button>
-          ${video.allow_downloads !== false && !isYoutube(video) ? `<button class="pill" id="dlBtn">${icon('download')} تحميل</button>` : ''}
+          ${video.allow_downloads !== false && !isYoutube(video) && !isArchive(video) ? `<button class="pill" id="dlBtn">${icon('download')} تحميل</button>` : ''}
           <button class="pill" id="moreBtn">${icon('more')}</button>
         </div>
       </div>
@@ -500,8 +500,15 @@ export async function renderWatch(root, params) {
   const desc = root.querySelector('#descBox');
   desc.onclick = () => { desc.classList.toggle('collapsed'); desc.querySelector('.more').textContent = desc.classList.contains('collapsed') ? 'عرض المزيد' : 'عرض أقل'; };
 
-  // player (uploaded file or official YouTube embed)
+  // player (uploaded file, official YouTube embed, or archive.org player)
   let player = null;
+  if (isArchive(video)) {
+    root.querySelector('#playerMount').innerHTML = `<div class="player-wrap" style="aspect-ratio:16/9">
+      <iframe src="${archiveEmbedUrl(video)}" title="${esc(video.title)}" style="width:100%;height:100%;border:0"
+        allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe>
+    </div>`;
+    supabase.rpc('record_view', { p_video: video.id, p_session: state.sessionId, p_source: 'watch' }).then(() => {});
+  }
   if (isYoutube(video)) {
     root.querySelector('#playerMount').innerHTML = `<div class="player-wrap" style="aspect-ratio:16/9">
       <iframe src="${ytEmbedUrl(video)}" title="${esc(video.title)}" style="width:100%;height:100%;border:0"
@@ -509,7 +516,7 @@ export async function renderWatch(root, params) {
     </div>`;
     supabase.rpc('record_view', { p_video: video.id, p_session: state.sessionId, p_source: 'watch' }).then(() => {});
   }
-  if (!isYoutube(video)) player = createPlayer(root.querySelector('#playerMount'), {
+  if (!isYoutube(video) && !isArchive(video)) player = createPlayer(root.querySelector('#playerMount'), {
     video, autoplay: state.me ? (state.me.playback?.autoplay !== false) : true, source: 'watch',
     startAt: 0, showTitle: true,
     onEnded: () => { if (state.me?.playback?.autoplay !== false) { const next = root.querySelector('#relatedBox a.side-card'); if (next) location.hash = next.getAttribute('href'); } }
@@ -559,7 +566,7 @@ export async function renderWatch(root, params) {
   root.querySelector('#moreBtn').onclick = e => dropdownMenu(e.currentTarget, [
     { icon: 'clock', label: 'مشاهدة لاحقًا', onClick: () => addToPlaylistKind('watch_later', video.id) },
     { icon: 'save', label: 'حفظ في قائمة', onClick: () => openSaveToPlaylist(video) },
-    ...(video.allow_downloads !== false && !isYoutube(video) ? [{ icon: 'download', label: 'تحميل الفيديو', onClick: () => openDownloadSheet(video) }] : []),
+    ...(video.allow_downloads !== false && !isYoutube(video) && !isArchive(video) ? [{ icon: 'download', label: 'تحميل الفيديو', onClick: () => openDownloadSheet(video) }] : []),
     ...(mine ? [{ sep: true }, { icon: 'edit', label: 'تعديل', onClick: () => location.hash = '#/studio?edit=' + video.id }, { icon: 'trash', label: 'حذف', onClick: () => deleteVideoFlow(video) }] : [])
   ]);
 

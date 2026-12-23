@@ -1,6 +1,6 @@
 // ===== مشهد — on-site AI: Arabic search brain, assistant, moderation, meta suggestions =====
 // Everything here runs in the browser (or in Postgres for enforcement). No API keys, no external model.
-import { supabase, state, icon, esc, fmtDur, fmtNum, timeAgo, thumbUrl, toast, avatarHtml } from './lib.js?v=14';
+import { supabase, state, icon, esc, fmtDur, fmtNum, timeAgo, thumbUrl, toast, avatarHtml } from './lib.js?v=15';
 
 // ---------- Arabic normalisation ----------
 export function normalize(text) {

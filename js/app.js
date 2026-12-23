@@ -1,13 +1,13 @@
 // ===== مشهد — app shell + router =====
 import {
   supabase, state, loadMe, applyTheme, icon, esc, avatarHtml, fmtNum, timeAgo, toast, hydrateIcons, openModal, dropdownMenu
-} from './lib.js?v=5';
-import { renderHome, renderSearch, renderChannel, renderWatch, renderShorts, videoCard, emptyState } from './views-feed.js?v=5';
-import { mountAssistant } from './ai.js?v=5';
+} from './lib.js?v=6';
+import { renderHome, renderSearch, renderChannel, renderWatch, renderShorts, videoCard, emptyState } from './views-feed.js?v=6';
+import { mountAssistant } from './ai.js?v=6';
 import {
   renderUpload, renderStudio, renderLibrary, renderPlaylist, renderSettings, renderAdmin,
   renderNotifications, renderAbout, openAuth, signOut, unreadCount, notifText
-} from './views-account.js?v=5';
+} from './views-account.js?v=6';
 
 const view = document.getElementById('view');
 let cleanup = null;
@@ -221,8 +221,23 @@ supabase.auth.onAuthStateChange(async (event) => {
 });
 
 // ---------- boot ----------
+async function handleOAuthRedirect() {
+  const h = location.hash || '';
+  if (!h.includes('access_token') && !h.includes('error_description')) return;
+  const params = new URLSearchParams(h.replace(/^#/, ''));
+  const at = params.get('access_token'), rt = params.get('refresh_token');
+  const err = params.get('error_description');
+  history.replaceState(null, '', location.pathname + location.search + '#/');
+  if (err) { toast(decodeURIComponent(err.replace(/\+/g, ' ')), 'err'); return; }
+  if (at && rt) {
+    const { error } = await supabase.auth.setSession({ access_token: at, refresh_token: rt });
+    if (!error) { await loadMe(); toast('تم الدخول ✅', 'ok'); }
+  }
+}
+
 (async function boot() {
   applyTheme(state.theme);
+  await handleOAuthRedirect();
   await loadMe();
   if (state.me?.theme && state.me.theme !== state.theme) applyTheme(state.me.theme);
   hydrateIcons();

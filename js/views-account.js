@@ -2,10 +2,10 @@
 import {
   supabase, state, SUPABASE_URL, SUPABASE_ANON, esc, icon, fmtDur, fmtNum, fmtViews, timeAgo, fmtDate,
   avatarHtml, thumbUrl, publicUrl, videoUrl, toast, openModal, confirmDialog, dropdownMenu, copyText,
-  MAX_UPLOAD_BYTES, applyTheme, hydrateChannels, loadMe, getAuthProviders
-} from './lib.js?v=6';
-import { videoCard, emptyState, CATEGORIES, deleteVideoFlow } from './views-feed.js?v=6';
-import { suggestMeta, invalidatePool } from './ai.js?v=6';
+  MAX_UPLOAD_BYTES, applyTheme, hydrateChannels, loadMe, getAuthProviders, parseYoutubeId
+} from './lib.js?v=7';
+import { videoCard, emptyState, CATEGORIES, deleteVideoFlow } from './views-feed.js?v=7';
+import { suggestMeta, invalidatePool } from './ai.js?v=7';
 
 // ---------- auth ----------
 export async function openAuth(mode = 'login', method = 'password') {
@@ -120,6 +120,12 @@ export async function renderUpload(root) {
   const params = new URLSearchParams(location.hash.split('?')[1] || '');
   root.innerHTML = `
     <h1 class="h1">رفع فيديو</h1>
+    <div class="section-card" style="margin-bottom:18px">
+      <h3>أضف فيديو يوتيوب</h3>
+      <div class="sub">الصق لينك يوتيوب (فيديو عادي أو شورتس) — هيظهر بمشغل يوتيوب الرسمي جوه مشهد، من غير تحميل ولا رفع على التخزين.</div>
+      <div class="row" style="gap:8px"><input class="input" id="ytLink" placeholder="https://www.youtube.com/watch?v=..."><button class="btn btn-primary" id="ytAdd">${icon('plus')} إضافة</button></div>
+      <div class="tiny muted" id="ytHint" style="margin-top:8px"></div>
+    </div>
     <div class="up-grid">
       <div>
         <div class="dropzone" id="drop">
@@ -175,6 +181,43 @@ export async function renderUpload(root) {
   };
 
   root.querySelector('#suggestBtn').onclick = applySuggestions;
+
+  const ytHint = root.querySelector('#ytHint');
+  async function ytMeta(id) {
+    const urls = [
+      `https://www.youtube.com/oembed?url=${encodeURIComponent('https://www.youtube.com/watch?v=' + id)}&format=json`,
+      `https://noembed.com/embed?url=${encodeURIComponent('https://www.youtube.com/watch?v=' + id)}`
+    ];
+    for (const u of urls) {
+      try { const r = await fetch(u); if (!r.ok) continue; const j = await r.json(); if (j && j.title) return j; } catch {}
+    }
+    return null;
+  }
+
+  root.querySelector('#ytAdd').onclick = async () => {
+    const link = root.querySelector('#ytLink').value.trim();
+    const id = parseYoutubeId(link);
+    if (!id) return toast('اللينك مش واضح — الصق لينك يوتيوب كامل', 'err');
+    const btn = root.querySelector('#ytAdd');
+    btn.disabled = true; ytHint.textContent = 'بقرا بيانات الفيديو من يوتيوب...';
+    const meta = await ytMeta(id);
+    const isShortLink = /\/shorts\//.test(link);
+    const { data, error } = await supabase.from('videos').insert({
+      owner: state.me.id,
+      title: (meta?.title || 'فيديو يوتيوب ' + id).slice(0, 190),
+      description: meta?.author_name ? `من قناة ${meta.author_name} على يوتيوب.` : '',
+      tags: [], category: null, visibility: 'public',
+      source: 'youtube', youtube_id: id,
+      storage_path: null, thumbnail_path: null, duration_seconds: 0, size_bytes: 0,
+      is_short: isShortLink, allow_downloads: false
+    }).select('id').single();
+    btn.disabled = false;
+    if (error) { ytHint.textContent = ''; return toast(error.message, 'err'); }
+    ytHint.textContent = meta?.title ? `تمت الإضافة: ${meta.title}` : 'تمت الإضافة';
+    toast('تمت إضافة فيديو يوتيوب ✅', 'ok');
+    invalidatePool();
+    if (data?.id) setTimeout(() => location.hash = '#/watch/' + data.id, 700);
+  };
   drop.onclick = () => input.click();
   drop.ondragover = e => { e.preventDefault(); drop.classList.add('drag'); };
   drop.ondragleave = () => drop.classList.remove('drag');
@@ -325,7 +368,7 @@ export async function renderStudio(root) {
     <div class="table-wrap"><table class="tbl">
       <thead><tr><th>الفيديو</th><th>الظهور</th><th>مشاهدات</th><th>لايكات</th><th>تعليقات</th><th>تحميلات</th><th>إكمال</th><th>تخطي</th><th>متوسط المشاهدة</th><th>النشر</th><th></th></tr></thead>
       <tbody>${videos.length ? videos.map(v => `<tr>
-        <td style="max-width:280px"><a href="#/watch/${v.video_id}" style="font-weight:700">${esc(v.title)}</a></td>
+        <td style="max-width:280px"><a href="#/watch/${v.video_id}" style="font-weight:700">${esc(v.title)}</a>${v.source === 'youtube' ? ' <span class="tag-pill">يوتيوب</span>' : ''}</td>
         <td><span class="tag-pill ${v.visibility === 'public' ? 'pub' : v.visibility === 'unlisted' ? 'unl' : 'priv'}">${v.visibility === 'public' ? 'عام' : v.visibility === 'unlisted' ? 'غير مدرج' : 'خاص'}</span></td>
         <td>${fmtNum(v.views)}</td><td>${fmtNum(v.likes)}</td><td>${fmtNum(v.comments_count)}</td>
         <td>${fmtNum(v.downloads)}</td>

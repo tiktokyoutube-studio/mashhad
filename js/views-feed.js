@@ -3,9 +3,9 @@ import {
   supabase, state, esc, icon, fmtDur, fmtNum, fmtViews, timeAgo, fmtDate, avatarHtml, thumbUrl,
   publicUrl, videoUrl, hydrateChannels, toast, openModal, confirmDialog, dropdownMenu, copyText, MAX_UPLOAD_BYTES,
   isYoutube, ytEmbedUrl, isArchive, archiveEmbedUrl, archiveStreamUrl
-} from './lib.js?v=18';
-import { loadPool, rankDocs, moderateComment, invalidatePool } from './ai.js?v=18';
-import { createPlayer } from './player.js?v=18';
+} from './lib.js?v=19';
+import { loadPool, rankDocs, moderateComment, invalidatePool } from './ai.js?v=19';
+import { createPlayer } from './player.js?v=19';
 
 export const CATEGORIES = [
   { id: 'all', label: 'الكل', icon: 'sparkles' },
@@ -18,7 +18,7 @@ export const CATEGORIES = [
   { id: 'sports', label: 'رياضة', icon: 'fire' },
   { id: 'vlog', label: 'فلوق', icon: 'cam' },
   { id: 'film', label: 'أفلام', icon: 'film' },
-  { id: 'opensource', label: 'مفتوح المصدر', icon: 'globe' }
+  { id: 'opensource', label: 'رخصة مفتوحة', icon: 'globe' }
 ];
 
 // ---------- cards ----------
@@ -30,7 +30,7 @@ export function videoCard(v, { compact = false, showPrivacy = false } = {}) {
     <a class="vthumb" href="#/watch/${v.id}" aria-label="${esc(v.title)}">
       ${thumb ? `<img src="${esc(thumb)}" alt="" loading="lazy">` : `<div class="skel" style="height:100%;border-radius:0"></div>`}
       ${v.source === 'youtube' ? `<span class="short-badge" style="background:linear-gradient(135deg,#ff2d55,#ff7a45)">${icon('play')}يوتيوب</span>`
-        : v.open_source ? `<span class="short-badge" style="background:linear-gradient(135deg,#0f8f6f,#7c5cff)">${icon('globe')}مفتوح</span>`
+        : v.open_source ? `<span class="short-badge" style="background:linear-gradient(135deg,#0f8f6f,#7c5cff)">${icon('globe')}${esc((v.license || 'رخصة').replace('Public Domain Mark','ملكية عامة').replace('CC0 1.0','CC0'))}</span>`
         : v.is_short ? `<span class="short-badge">${icon('bolt')}شورت</span>` : ''}
       ${Number(v.duration_seconds) > 0 ? `<span class="dur">${fmtDur(v.duration_seconds)}</span>` : ''}
       ${showPrivacy && v.visibility !== 'public' ? `<span class="privacy">${v.visibility === 'unlisted' ? 'غير مدرج' : 'خاص'}</span>` : ''}
@@ -505,8 +505,13 @@ export async function renderWatch(root, params) {
         <div style="font-weight:800;margin-bottom:6px">${fmtViews(video.views)} • ${timeAgo(video.published_at)}${video.visibility !== 'public' ? ` • ${video.visibility === 'unlisted' ? 'غير مدرج' : 'خاص'}` : ''}</div>
         <div style="white-space:pre-wrap">${esc(video.description || 'مفيش وصف.')}</div>
         ${video.open_source ? `<div class="card" style="margin-top:12px;padding:12px 14px;background:var(--surface)">
-          <div class="small" style="font-weight:800">${icon('globe')} فيديو مفتوح المصدر</div>
-          <div class="tiny muted" style="margin-top:6px">الرخصة: ${esc(video.license || 'Creative Commons')}${video.source_url ? ` • <a href="${esc(video.source_url)}" target="_blank" rel="noopener" style="color:var(--brand-2)">الصفحة الأصلية</a>` : ''}</div>
+          <div class="small" style="font-weight:800">${icon('globe')} رخصة مفتوحة — راجع المصدر</div>
+          <div class="tiny muted" style="margin-top:6px;line-height:1.9">
+            الرخصة المعلنة: ${esc(video.license || 'غير مذكورة')}${video.license_url ? ` (<a href="${esc(video.license_url)}" target="_blank" rel="noopener" style="color:var(--brand-2)">نص الرخصة</a>)` : ''}<br>
+            المؤلف/الرافع: ${esc(video.author || 'غير مذكور')}<br>
+            ${video.source_url ? `<a href="${esc(video.source_url)}" target="_blank" rel="noopener" style="color:var(--brand-2)">صفحة العنصر على أرشيف الإنترنت</a>` : ''}
+          </div>
+          <div class="tiny muted" style="margin-top:8px;opacity:.8">الحقوق معلنة من الرافع على أرشيف الإنترنت، وأرشيف الإنترنت نفسه مش بيضمن حالة الحقوق لكل عنصر. راجع صفحة المصدر قبل أي استخدام تجاري.</div>
         </div>` : ''}
         ${(video.tags || []).length ? `<div class="desc-tags">${video.tags.map(t => `<a href="#/search?q=${encodeURIComponent(t)}">#${esc(t)}</a>`).join('')}</div>` : ''}
         <div class="more">عرض المزيد</div>

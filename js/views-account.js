@@ -3,8 +3,9 @@ import {
   supabase, state, SUPABASE_URL, SUPABASE_ANON, esc, icon, fmtDur, fmtNum, fmtViews, timeAgo, fmtDate,
   avatarHtml, thumbUrl, publicUrl, videoUrl, toast, openModal, confirmDialog, dropdownMenu, copyText,
   MAX_UPLOAD_BYTES, applyTheme, hydrateChannels, loadMe
-} from './lib.js?v=3';
-import { videoCard, emptyState, CATEGORIES, deleteVideoFlow } from './views-feed.js?v=3';
+} from './lib.js?v=4';
+import { videoCard, emptyState, CATEGORIES, deleteVideoFlow } from './views-feed.js?v=4';
+import { suggestMeta, invalidatePool } from './ai.js?v=4';
 
 // ---------- auth ----------
 export function openAuth(mode = 'login') {
@@ -84,6 +85,7 @@ export async function renderUpload(root) {
       <div>
         <div class="section-card">
           <h3>تفاصيل الفيديو</h3>
+          <div class="row spread" style="margin-bottom:6px"><span class="tiny muted">اقتراحات الذكاء المحلي (من غير أي مفتاح API)</span><button type="button" class="btn btn-sm" id="suggestBtn">${icon('sparkles')} اقتراح تلقائي</button></div>
           <div class="field"><label>العنوان *</label><input class="input" id="tTitle" maxlength="200" placeholder="عنوان واضح وجذاب"></div>
           <div class="field"><label>الوصف</label><textarea class="input" id="tDesc" rows="4" placeholder="اشرح الفيديو..."></textarea></div>
           <div class="field"><label>الوسوم (بفاصلة)</label><input class="input" id="tTags" placeholder="تعليم, برمجة, مصر"></div>
@@ -115,6 +117,7 @@ export async function renderUpload(root) {
     const b = e.currentTarget; b.dataset.on = b.dataset.on === '1' ? '0' : '1'; b.classList.toggle('on', b.dataset.on === '1');
   };
 
+  root.querySelector('#suggestBtn').onclick = applySuggestions;
   drop.onclick = () => input.click();
   drop.ondragover = e => { e.preventDefault(); drop.classList.add('drag'); };
   drop.ondragleave = () => drop.classList.remove('drag');
@@ -133,8 +136,18 @@ export async function renderUpload(root) {
     duration = pv.duration || 0; width = pv.videoWidth; height = pv.videoHeight;
     if (!root.querySelector('#tTitle').value) root.querySelector('#tTitle').value = f.name.replace(/\.[^.]+$/, '').slice(0, 90);
     statusEl.textContent = `جاهز — ${fmtDur(duration)} • ${width}×${height} • ${(f.size / 1048576).toFixed(1)} ميجا${duration <= 61 && height > width ? ' • هيتحول لشورت' : ''}`;
+    applySuggestions();
     publishBtn.disabled = false;
     thumbBlob = await captureThumb(pv, Math.min(2, duration / 3));
+  }
+
+  function applySuggestions() {
+    if (!file) return;
+    const sug = suggestMeta(file.name, { duration, isShort: duration > 0 && duration <= 61 && height > width, channel: state.me?.display_name || '' });
+    root.querySelector('#tTitle').value = sug.title;
+    root.querySelector('#tDesc').value = sug.description;
+    root.querySelector('#tTags').value = sug.tags.join(', ');
+    toast('تم توليد اقتراحات العنوان والوصف والوسوم', 'ok');
   }
 
   async function captureThumb(videoEl, at) {
@@ -213,6 +226,7 @@ export async function renderUpload(root) {
       bar.style.width = '100%'; pctEl.textContent = '100%';
       root.querySelector('[data-step="3"]').classList.add('done');
       statusEl.textContent = 'تم النشر ✅';
+      invalidatePool();
       toast('تم نشر الفيديو 🎉', 'ok');
       setTimeout(() => location.hash = '#/watch/' + id, 600);
     } catch (e) {
@@ -399,7 +413,7 @@ export async function renderSettings(root, params) {
   if (!state.me) { root.innerHTML = emptyState('سجّل دخول', 'إعدادات الحساب والقناة محتاجة تسجيل دخول', 'تسجيل الدخول', '#/login', 'settings'); return; }
   const tab = params.get('tab') || 'account';
   const me = state.me;
-  const tabs = [['account', 'الحساب'], ['channel', 'القناة'], ['appearance', 'المظهر'], ['playback', 'التشغيل'], ['notifications', 'الإشعارات'], ['moderation', 'التعليقات']];
+  const tabs = [['account', 'الحساب'], ['channel', 'القناة'], ['ai', 'الذكاء'], ['appearance', 'المظهر'], ['playback', 'التشغيل'], ['notifications', 'الإشعارات'], ['moderation', 'التعليقات']];
   root.innerHTML = `<h1 class="h1">الإعدادات</h1>
     <div class="settings-grid">
       <div class="settings-nav">${tabs.map(([k, l]) => `<a class="${tab === k ? 'active' : ''}" href="#/settings?tab=${k}">${l}</a>`).join('')}</div>
@@ -485,6 +499,40 @@ export async function renderSettings(root, params) {
       const { error } = await supabase.from('profiles').update({ bio: body.querySelector('#sBio').value.trim(), links }).eq('id', me.id);
       if (error) return toast(error.message, 'err');
       await loadMe(); toast('تم حفظ القناة', 'ok');
+    };
+    return;
+  }
+
+  if (tab === 'ai') {
+    const pr = me.prefs || {};
+    body.innerHTML = `<div class="section-card">
+        <h3>ذكاء مشهد (شغال دلوقتي)</h3><div class="sub">كل ده بيشتغل جوه متصفحك من غير أي خدمة خارجية ومفيش أي مفتاح API</div>
+        <ul class="muted small" style="line-height:2;padding-inline-start:18px;margin:0">
+          <li>مساعد الشات اللي تحت على الشمال — بيفهم طلبك بالعربي ويجيب فيديوهات من الموقع.</li>
+          <li>بحث بيفهم العربي: تشكيل، أ/إ/آ، ة/ه، ى/ي، مرادفات (موسيقى = أغاني)، ويتحمل غلطة حرف.</li>
+          <li>اقتراح عنوان ووصف ووسوم تلقائي وقت الرفع من اسم الملف.</li>
+          <li>فلترة تعليقات تلقائية (روابط مكررة، كلمات دعائية، تكرار حروف) — بتحوّلها للمراجعة.</li>
+        </ul>
+      </div>
+      <div class="section-card">
+        <h3>موديل كبير (اختياري، لسه مش مستخدم)</h3>
+        <div class="sub">لو حبيت بعدين تربط موديل أقوى، تقدر تحط مفتاحه هنا. محفوظ في حسابك بس — والموقع شغال تمام دلوقتي من غير أي مفتاح.</div>
+        <div class="field"><label>مفتاح الموديل (اختياري)</label>
+          <input class="input" id="llmKey" type="password" placeholder="••••••••" value="${pr.llm_key ? '••••••••••••' : ''}">
+          <span class="tiny muted">بيتخزن في صف حسابك. لو مش محتاجه سيبه فاضي.</span>
+        </div>
+        <div class="row" style="gap:8px"><button class="btn" id="saveLlm">حفظ المفتاح</button><button class="btn btn-sm" id="clearLlm">مسح</button></div>
+      </div>`;
+    body.querySelector('#saveLlm').onclick = async () => {
+      const v = body.querySelector('#llmKey').value.trim();
+      if (!v || v.startsWith('•')) return toast('اكتب مفتاح جديد أو استخدم مسح', 'err');
+      await supabase.from('profiles').update({ prefs: { ...pr, llm_key: v } }).eq('id', me.id);
+      await loadMe(); toast('تم الحفظ — لسه مش مستخدم في البحث', 'ok');
+    };
+    body.querySelector('#clearLlm').onclick = async () => {
+      const next = { ...pr }; delete next.llm_key;
+      await supabase.from('profiles').update({ prefs: next }).eq('id', me.id);
+      await loadMe(); toast('تم المسح', 'ok'); renderSettings(root, params);
     };
     return;
   }

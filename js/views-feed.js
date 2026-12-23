@@ -2,9 +2,9 @@
 import {
   supabase, state, esc, icon, fmtDur, fmtNum, fmtViews, timeAgo, fmtDate, avatarHtml, thumbUrl,
   publicUrl, videoUrl, hydrateChannels, toast, openModal, confirmDialog, dropdownMenu, copyText, MAX_UPLOAD_BYTES
-} from './lib.js?v=4';
-import { loadPool, rankDocs, moderateComment, invalidatePool } from './ai.js?v=4';
-import { createPlayer } from './player.js?v=4';
+} from './lib.js?v=5';
+import { loadPool, rankDocs, moderateComment, invalidatePool } from './ai.js?v=5';
+import { createPlayer } from './player.js?v=5';
 
 export const CATEGORIES = [
   { id: 'all', label: 'الكل', icon: 'sparkles' },
@@ -359,6 +359,64 @@ export async function renderChannel(root, params) {
   attachVideoMenus(body, new Map(rows.map(r => [r.id, r])));
 }
 
+// ---------- downloads ----------
+export function downloadFileName(v) {
+  const base = String(v.title || 'video').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 90) || 'video';
+  const ext = (String(v.storage_path || '').split('.').pop() || 'mp4').toLowerCase();
+  return `${base}.${ext}`;
+}
+
+export function qualityLabel(v) {
+  const h = Number(v.height || 0);
+  if (!h) return 'الأصلية';
+  return `الأصلية (${h}p)`;
+}
+
+export async function downloadVideo(v) {
+  if (v.allow_downloads === false) return toast('التحميل مقفول على الفيديو ده', 'err');
+  const url = videoUrl(v);
+  const name = downloadFileName(v);
+  supabase.rpc('record_download', { p_video: v.id, p_session: state.sessionId }).then(() => {});
+  toast('بدأ التحميل...', 'ok');
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('fetch failed');
+    const blob = await res.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+  } catch {
+    window.open(url, '_blank');
+  }
+}
+
+export function openDownloadSheet(v) {
+  const h = Number(v.height || 0);
+  const size = v.size_bytes ? (v.size_bytes / 1048576).toFixed(1) + ' ميجا' : '';
+  openModal(`<h2>تحميل الفيديو</h2><p class="sub">${esc(v.title)}</p>
+    <div style="display:flex;flex-direction:column;gap:9px">
+      <button class="btn btn-primary" data-q="orig" style="justify-content:space-between">
+        <span>${icon('download')} ${esc(qualityLabel(v))}</span><span class="tiny" style="opacity:.85">${esc(size)}</span>
+      </button>
+      ${h > 720 ? `<div class="card" style="padding:12px 14px"><div class="small" style="font-weight:700">نسخة 720p أخف</div>
+        <div class="tiny muted" style="margin-top:4px">ضغط الفيديو محتاج سيرفر معالجة (مش متاح على الخطة المجانية). لو الفيديو كبير، اضغطه من الموبايل قبل الرفع أو ارفع نسخة 720p لوحده.</div></div>` : ''}
+      <button class="btn" data-copy>${icon('link')} نسخ رابط الملف</button>
+    </div>
+    <p class="tiny muted" style="margin-top:14px">التحميل بيستهلك من حد نقل البيانات الشهري (5 جيجا على الخطة المجانية).</p>`, {
+    onMount(m, close) {
+      m.querySelector('[data-q="orig"]').onclick = () => { close(); downloadVideo(v); };
+      m.querySelector('[data-copy]').onclick = async () => {
+        const ok = await copyText(videoUrl(v));
+        toast(ok ? 'تم نسخ الرابط' : 'مش قادر أنسخ', ok ? 'ok' : 'err');
+      };
+    }
+  });
+}
+
 // ---------- watch ----------
 export async function renderWatch(root, params) {
   const id = params.get('id');
@@ -411,6 +469,7 @@ export async function renderWatch(root, params) {
           </div>
           <button class="pill" id="shareBtn">${icon('share')} مشاركة</button>
           <button class="pill ${inWatchLater ? 'on' : ''}" id="saveBtn">${icon('save')} حفظ</button>
+          ${video.allow_downloads !== false ? `<button class="pill" id="dlBtn">${icon('download')} تحميل</button>` : ''}
           <button class="pill" id="moreBtn">${icon('more')}</button>
         </div>
       </div>
@@ -477,10 +536,11 @@ export async function renderWatch(root, params) {
     await addToPlaylistKind('watch_later', video.id);
     root.querySelector('#saveBtn').classList.add('on');
   };
+  root.querySelector('#dlBtn')?.addEventListener('click', () => openDownloadSheet(video));
   root.querySelector('#moreBtn').onclick = e => dropdownMenu(e.currentTarget, [
     { icon: 'clock', label: 'مشاهدة لاحقًا', onClick: () => addToPlaylistKind('watch_later', video.id) },
     { icon: 'save', label: 'حفظ في قائمة', onClick: () => openSaveToPlaylist(video) },
-    { icon: 'download', label: 'تحميل الفيديو', onClick: () => window.open(videoUrl(video), '_blank') },
+    ...(video.allow_downloads !== false ? [{ icon: 'download', label: 'تحميل الفيديو', onClick: () => openDownloadSheet(video) }] : []),
     ...(mine ? [{ sep: true }, { icon: 'edit', label: 'تعديل', onClick: () => location.hash = '#/studio?edit=' + video.id }, { icon: 'trash', label: 'حذف', onClick: () => deleteVideoFlow(video) }] : [])
   ]);
 
@@ -638,6 +698,7 @@ export async function renderShorts(root, params) {
               <button class="sa ${v.liked ? 'liked' : ''}" data-like="${v.id}"><span class="sa-btn">${icon('like')}</span><span data-likecount="${v.id}">${fmtNum(v.likes)}</span></button>
               <button class="sa" data-comment="${v.id}"><span class="sa-btn">${icon('comment')}</span><span>${v.comments_count || 0}</span></button>
               <button class="sa" data-share="${v.id}"><span class="sa-btn">${icon('share')}</span><span>مشاركة</span></button>
+              ${v.allow_downloads !== false ? `<button class="sa" data-dl="${v.id}"><span class="sa-btn">${icon('download')}</span><span>تحميل</span></button>` : ''}
               <a class="sa" href="#/watch/${v.id}"><span class="sa-btn">${icon('film')}</span><span>الفيديو</span></a>
             </div>
           </div>
@@ -690,6 +751,10 @@ export async function renderShorts(root, params) {
     b.classList.toggle('liked', ex?.value !== 1);
     const { data: fresh } = await supabase.from('videos').select('likes').eq('id', vid).maybeSingle();
     root.querySelector(`[data-likecount="${vid}"]`).textContent = fmtNum(fresh?.likes || 0);
+  });
+  root.querySelectorAll('[data-dl]').forEach(b => b.onclick = () => {
+    const row = rows.find(r => r.id === b.dataset.dl);
+    if (row) openDownloadSheet(row);
   });
   root.querySelectorAll('[data-comment]').forEach(b => b.onclick = () => openShortsComments(b.dataset.comment));
   root.querySelectorAll('[data-share]').forEach(b => b.onclick = async () => {

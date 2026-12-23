@@ -21,7 +21,9 @@ export function tokenize(text) {
   return normalize(text).split(' ').filter(t => t.length > 1 && !STOP.has(t));
 }
 
-const STOP = new Set(['من', 'في', 'على', 'عن', 'مع', 'الي', 'اللي', 'هو', 'هي', 'انا', 'انت', 'كل', 'بس', 'او', 'و', 'ثم', 'دي', 'ده', 'عشان', 'علشان', 'لو', 'كان', 'فيه', 'فيها', 'ازاي', 'ايه', 'مين', 'كام', 'the', 'and', 'for', 'with', 'a', 'an', 'to', 'of', 'in']);
+const STOP = new Set(['من', 'في', 'على', 'عن', 'مع', 'الي', 'اللي', 'هو', 'هي', 'انا', 'انت', 'كل', 'بس', 'او', 'و', 'ثم', 'دي', 'ده', 'عشان', 'علشان', 'لو', 'كان', 'فيه', 'فيها', 'ازاي', 'ايه', 'مين', 'كام',
+  'عايز', 'عاوز', 'عايزه', 'ابحث', 'دور', 'دورلي', 'هات', 'هاتلي', 'وريني', 'جيب', 'جيبلي', 'لي', 'عندك', 'فيديو', 'فيديوهات', 'مقطع', 'مقاطع', 'حاجه', 'حاجة', 'شوف', 'اديني', 'اعرض', 'اعرضلي',
+  'the', 'and', 'for', 'with', 'a', 'an', 'to', 'of', 'in', 'show', 'me', 'find', 'want']);
 
 // ---------- synonym graph (Arabic colloquial + standard) ----------
 const SYN = {
@@ -103,6 +105,14 @@ export function parseQuery(text, channels = []) {
   } else {
     const m2 = norm.match(new RegExp('(\\d{1,3})\\s*' + UNIT));
     if (m2) { filters.maxDur = toSecs(parseInt(m2[1], 10), m2[2]); working = working.replace(new RegExp(escapeRe(m2[0]), 'g'), ' '); }
+    else {
+      const m3 = norm.match(/(اقل من|تحت|اكتر من|اكثر من|فوق)\s*(دقيق[هة]|دقيقتين)/);
+      if (m3) {
+        const secs = /دقيقتين/.test(m3[2]) ? 120 : 60;
+        if (/اقل|تحت/.test(m3[1])) filters.maxDur = secs; else filters.minDur = secs;
+        working = working.replace(new RegExp(escapeRe(m3[0]), 'g'), ' ');
+      }
+    }
   }
 
   if (/(احدث|اجدد|اخر فيديو|اخر حاجه|جديد|لسه نازل)/.test(norm)) filters.sort = 'recent';

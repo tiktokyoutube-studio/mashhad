@@ -1,12 +1,13 @@
 // ===== مشهد — app shell + router =====
 import {
   supabase, state, loadMe, applyTheme, icon, esc, avatarHtml, fmtNum, timeAgo, toast, hydrateIcons, openModal, dropdownMenu
-} from './lib.js?v=3';
-import { renderHome, renderSearch, renderChannel, renderWatch, renderShorts, videoCard, emptyState } from './views-feed.js?v=3';
+} from './lib.js?v=4';
+import { renderHome, renderSearch, renderChannel, renderWatch, renderShorts, videoCard, emptyState } from './views-feed.js?v=4';
+import { mountAssistant } from './ai.js?v=4';
 import {
   renderUpload, renderStudio, renderLibrary, renderPlaylist, renderSettings, renderAdmin,
   renderNotifications, renderAbout, openAuth, signOut, unreadCount, notifText
-} from './views-account.js?v=3';
+} from './views-account.js?v=4';
 
 const view = document.getElementById('view');
 let cleanup = null;
@@ -229,6 +230,7 @@ supabase.auth.onAuthStateChange(async (event) => {
   paintUser();
   await route();
   refreshNotifBadge();
+  mountAssistant();
   const loader = document.getElementById('app-loading');
   loader.classList.add('hide');
   setTimeout(() => loader.remove(), 400);

@@ -553,7 +553,6 @@ export async function renderWatch(root, params) {
         supabase.rpc('record_view', { p_video: video.id, p_session: state.sessionId, p_source: 'watch' }).then(() => {});
       };
     }
-  };
   }
   if (isYoutube(video)) {
     root.querySelector('#playerMount').innerHTML = `<div class="player-wrap" style="aspect-ratio:16/9">

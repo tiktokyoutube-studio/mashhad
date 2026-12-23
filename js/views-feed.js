@@ -2,8 +2,8 @@
 import {
   supabase, state, esc, icon, fmtDur, fmtNum, fmtViews, timeAgo, fmtDate, avatarHtml, thumbUrl,
   publicUrl, videoUrl, hydrateChannels, toast, openModal, confirmDialog, dropdownMenu, copyText, MAX_UPLOAD_BYTES
-} from './lib.js?v=2';
-import { createPlayer } from './player.js?v=2';
+} from './lib.js?v=3';
+import { createPlayer } from './player.js?v=3';
 
 export const CATEGORIES = [
   { id: 'all', label: 'الكل', icon: 'sparkles' },
@@ -523,7 +523,7 @@ async function renderComments(mount, video, isOwner) {
   async function loadComments() {
     const list = mount.querySelector('#cList');
     const { data, error } = await supabase.from('comments')
-      .select('*, profiles!videos_owner_fkey(id,username,display_name,avatar_url)')
+      .select('*, profiles!comments_user_id_fkey(id,username,display_name,avatar_url)')
       .eq('video_id', video.id).order('created_at', { ascending: false }).limit(300);
     if (error) { list.innerHTML = `<div class="muted small">${esc(error.message)}</div>`; return; }
     const rows = data || [];
@@ -703,7 +703,7 @@ async function openShortsComments(videoId) {
     <div id="scList"></div>`);
   const list = document.querySelector('#scList');
   async function load() {
-    const { data } = await supabase.from('comments').select('*, profiles!videos_owner_fkey(id,username,display_name,avatar_url)').eq('video_id', videoId).eq('status', 'published').is('parent_id', null).order('created_at', { ascending: false }).limit(50);
+    const { data } = await supabase.from('comments').select('*, profiles!comments_user_id_fkey(id,username,display_name,avatar_url)').eq('video_id', videoId).eq('status', 'published').is('parent_id', null).order('created_at', { ascending: false }).limit(50);
     list.innerHTML = (data || []).length ? data.map(c => `<div class="comment"><a href="#/c/${esc(c.profiles?.username || '')}">${avatarHtml(c.profiles, 34)}</a>
       <div class="cbody"><div class="cmeta"><b>${esc(c.profiles?.display_name || 'مستخدم')}</b><span>${timeAgo(c.created_at)}</span></div>
       <div class="ctext">${esc(c.body)}</div></div></div>`).join('') : '<div class="muted small">مفيش تعليقات.</div>';

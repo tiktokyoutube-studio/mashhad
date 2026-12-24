@@ -135,6 +135,12 @@ export function archiveStreamUrl(v) {
   return `https://archive.org/download/${encodeURIComponent(v.archive_id)}/${encodeURIComponent(f)}`;
 }
 
+export function isAudio(v) {
+  if (!v) return false;
+  const f = (v.embed_file || '').toLowerCase();
+  return (v.mime_type || '').startsWith('audio') || /\.(mp3|ogg|m4a)$/.test(f);
+}
+
 export function archiveEmbedUrl(v) {
   const id = v.archive_id;
   return v.embed_file

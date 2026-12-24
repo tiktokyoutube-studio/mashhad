@@ -1,19 +1,19 @@
 // ===== نقطة التشغيل =====
-import { S, bus, newProject, duration, findClip, ASPECTS, undo, redo } from './state.js';
-import { db } from './db.js';
-import { fillIcons, icon, esc, toast, clamp, fmtShort, download } from './util.js';
-import { loadFontsList } from './fonts.js';
-import { addFiles, loadMediaFromDb, deleteMedia } from './media.js';
-import { renderAt, syncCanvasSize, activeAt } from './render.js';
-import { renderTimeline, initTimeline, positionPlayhead, pxPerSec } from './timeline.js';
-import { renderPanel, renderProps } from './panels.js';
+import { S, bus, newProject, duration, findClip, ASPECTS, undo, redo } from './state.js?v=2';
+import { db } from './db.js?v=2';
+import { fillIcons, icon, esc, toast, clamp, fmtShort, download } from './util.js?v=2';
+import { loadFontsList } from './fonts.js?v=2';
+import { addFiles, loadMediaFromDb, deleteMedia } from './media.js?v=2';
+import { renderAt, syncCanvasSize, activeAt } from './render.js?v=2';
+import { renderTimeline, initTimeline, positionPlayhead, pxPerSec } from './timeline.js?v=2';
+import { renderPanel, renderProps } from './panels.js?v=2';
 import {
   addMediaClip, addTextClip, splitAt, duplicateClip, deleteClip, select, setTime,
   addTrack, setAspect, emitChange, markDirty, autosave, addMusicTrack,
-} from './actions.js';
-import { play, stop, toggle, seek, setMasterVolume, setMuted, ensureAudio } from './playback.js';
-import { exportVideo, exportSupported, saveBlob } from './exporter.js';
-import { loadMusic } from './library.js';
+} from './actions.js?v=2';
+import { play, stop, toggle, seek, setMasterVolume, setMuted, ensureAudio } from './playback.js?v=2';
+import { exportVideo, exportSupported, saveBlob } from './exporter.js?v=2';
+import { loadMusic } from './library.js?v=2';
 
 const el = (id) => document.getElementById(id);
 

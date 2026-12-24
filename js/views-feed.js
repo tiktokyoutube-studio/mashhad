@@ -3,12 +3,12 @@ import {
   supabase, state, esc, icon, fmtDur, fmtNum, fmtViews, timeAgo, fmtDate, avatarHtml, thumbUrl,
   publicUrl, videoUrl, hydrateChannels, toast, openModal, confirmDialog, dropdownMenu, copyText, MAX_UPLOAD_BYTES,
   isYoutube, ytEmbedUrl, isArchive, archiveEmbedUrl, archiveStreamUrl
-} from './lib.js?v=26';
-import { loadPool, rankDocs, moderateComment, invalidatePool } from './ai.js?v=26';
-import { offlineDownload, offlineUrlFor, offlineGet, offlineSource, offlineBlockedReason, fmtBytes as offFmtBytes } from './offline.js?v=26';
-import { adSlot } from './ads.js?v=26';
-import { openShareSheet, referralSource } from './lib.js?v=26';
-import { createPlayer } from './player.js?v=26';
+} from './lib.js?v=27';
+import { loadPool, rankDocs, moderateComment, invalidatePool } from './ai.js?v=27';
+import { offlineDownload, offlineUrlFor, offlineGet, offlineSource, offlineBlockedReason, fmtBytes as offFmtBytes } from './offline.js?v=27';
+import { adSlot } from './ads.js?v=27';
+import { openShareSheet, referralSource } from './lib.js?v=27';
+import { createPlayer } from './player.js?v=27';
 
 export const CATEGORIES = [
   { id: 'all', label: 'الكل', icon: 'sparkles' },
@@ -26,13 +26,25 @@ export const CATEGORIES = [
 
 // ---------- share url ----------
 // بنشارك صفحة ثابتة (بتفتح على الموقع وبتحتوي OG tags) لو الفيديو من الأوائل، وإلا الرابط العميق.
+const SITE_BASE = 'https://tiktokyoutube-studio.github.io/mashhad/';
+let ogIndex = null;
+export async function loadOgIndex() {
+  if (ogIndex) return ogIndex;
+  try {
+    const res = await fetch(SITE_BASE + 'og-index.json', { cache: 'force-cache' });
+    const j = await res.json();
+    ogIndex = new Set(j.videos || []);
+  } catch (e) { ogIndex = new Set(); }
+  return ogIndex;
+}
+
 export function videoShareUrl(v) {
-  const base = 'https://tiktokyoutube-studio.github.io/mashhad/';
-  return v && v.id ? `${base}v/${v.id}.html` : base;
+  if (!v || !v.id) return SITE_BASE;
+  return ogIndex && ogIndex.has(v.id) ? `${SITE_BASE}v/${v.id}.html` : `${SITE_BASE}#/watch/${v.id}`;
 }
 
 // ---------- ads ----------
-import { currentCfg as adsCfg } from './ads.js?v=26';
+import { currentCfg as adsCfg } from './ads.js?v=27';
 
 // ---------- cards ----------
 function licShort(lic) {
@@ -562,6 +574,7 @@ export async function renderWatch(root, params) {
     event: 'view', source: 'watch', referrer: referralSource() || null
   }).then(() => {}).catch(() => {});
 
+  loadOgIndex().then(() => {}).catch(() => {});
   const desc = root.querySelector('#descBox');
   desc.onclick = () => { desc.classList.toggle('collapsed'); desc.querySelector('.more').textContent = desc.classList.contains('collapsed') ? 'عرض المزيد' : 'عرض أقل'; };
 

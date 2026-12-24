@@ -1,9 +1,9 @@
 // ===== رندر على السيرفر (ffmpeg) مع رجوع تلقائي للتصدير المحلي =====
-import { S, duration } from './state.js?v=29';
-import { drawClip } from './render.js?v=29';
-import { mediaUrl } from './media.js?v=29';
-import { toast } from './util.js?v=29';
-import { gradeToCube } from './filters.js?v=29';
+import { S, duration } from './state.js?v=30';
+import { drawClip } from './render.js?v=30';
+import { mediaUrl } from './media.js?v=30';
+import { toast } from './util.js?v=30';
+import { gradeToCube } from './filters.js?v=30';
 
 const LS_KEY = 'mashhad_render_url';
 export function serverURL() {

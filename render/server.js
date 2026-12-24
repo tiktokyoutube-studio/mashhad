@@ -27,7 +27,8 @@ const RL_MAX = 10;
 const ipHits = new Map();   // ip -> [timestamps]
 
 function rateLimited(req) {
-  const ip = (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress || 'x';
+  const xff = String(req.headers['x-forwarded-for'] || '').split(',').map((x) => x.trim()).filter(Boolean);
+  const ip = (xff.length ? xff[xff.length - 1] : '') || req.socket.remoteAddress || 'x';   // آخر عنوان = اللي ضافه البروكسي (مش قابل للتزوير من العميل)
   const now = Date.now();
   const arr = (ipHits.get(ip) || []).filter((t) => now - t < RL_WINDOW);
   if (arr.length >= RL_MAX) { ipHits.set(ip, arr); return { limited: true, retryIn: Math.ceil((RL_WINDOW - (now - arr[0])) / 60000) }; }

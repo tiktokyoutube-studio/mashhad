@@ -1,9 +1,9 @@
 // ===== لوحة مؤثرات الصوت لكل مسار =====
-import { S, bus } from './state.js?v=21';
-import { refreshFx, chainFor, audio } from './playback.js?v=21';
-import { normFx, measureFx } from './audiofx.js?v=21';
-import { markDirty } from './actions.js?v=21';
-import { icon, esc, toast } from './util.js?v=21';
+import { S, bus } from './state.js?v=22';
+import { refreshFx, chainFor, audio } from './playback.js?v=22';
+import { normFx, measureFx } from './audiofx.js?v=22';
+import { markDirty } from './actions.js?v=22';
+import { icon, esc, toast } from './util.js?v=22';
 
 const DEFS = [
   { k: 'gate', name: 'جيت (قطع الضوضاء)', ic: 'filter', params: [['threshold', 'العتبة', 0.005, 0.4, 0.005]] },

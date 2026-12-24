@@ -1,15 +1,15 @@
 // ===== اللوحات: المكتبة (يسار) + الخصائص (يمين) =====
-import { S, bus, findClip, duration } from './state.js?v=6';
-import { FILTERS, EFFECTS, TRANSITIONS, STICKER_CATS, SHAPES, COLORS, TEXT_ANIMS, loadMusic, filterCSS } from './library.js?v=6';
-import { loadFontsList, previewFont, ensureFont } from './fonts.js?v=6';
+import { S, bus, findClip, duration } from './state.js?v=7';
+import { FILTERS, EFFECTS, TRANSITIONS, STICKER_CATS, SHAPES, COLORS, TEXT_ANIMS, loadMusic, filterCSS } from './library.js?v=7';
+import { loadFontsList, previewFont, ensureFont } from './fonts.js?v=7';
 import {
   addMediaClip, addTextClip, addStickerClip, addShapeClip, addMusicTrack, emitChange,
   setProp, applyFilterPreset, applyTransition, splitAt, duplicateClip, deleteClip, setTime, select, setAspect,
-} from './actions.js?v=6';
-import { deleteMedia, addFiles } from './media.js?v=6';
-import { renderAt } from './render.js?v=6';
-import { panelAI } from './ai.js?v=6';
-import { esc, icon, fmtShort, toast, clamp, $ } from './util.js?v=6';
+} from './actions.js?v=7';
+import { deleteMedia, addFiles } from './media.js?v=7';
+import { renderAt } from './render.js?v=7';
+import { panelAI } from './ai.js?v=7';
+import { esc, icon, fmtShort, toast, clamp, $ } from './util.js?v=7';
 
 const el = (id) => document.getElementById(id);
 

@@ -1,13 +1,14 @@
 // ===== محرّك الرسم: يجمع كل الطبقات في الكانفاس =====
-import { S } from './state.js?v=6';
-import { mediaUrl } from './media.js?v=6';
-import { filterCSS } from './library.js?v=6';
-import { ensureFont } from './fonts.js?v=6';
-import { clamp } from './util.js?v=6';
+import { S } from './state.js?v=7';
+import { mediaUrl } from './media.js?v=7';
+import { filterCSS } from './library.js?v=7';
+import { ensureFont } from './fonts.js?v=7';
+import { clamp } from './util.js?v=7';
 
 const vels = new Map(); // clipId -> video element
 const imgs = new Map(); // mediaId -> Image
 const grainTile = { c: null };
+let nudgeTimer = null;
 
 export function canvasEl() { return document.getElementById('canvas'); }
 export function ctx2d() { return canvasEl().getContext('2d'); }
@@ -194,7 +195,11 @@ function drawVisual(ctx, c, t, ef, amt) {
       try { v.currentTime = localFor(c, t); } catch (e) {}
       setTimeout(() => { v._seeking = false; }, 600);
     }
-    if (!v || v.readyState < 2) { drawPlaceholder(ctx, bw, bh, c.kind); return; }
+    if (!v || v.readyState < 2) {
+      drawPlaceholder(ctx, bw, bh, c.kind);
+      if (v && !nudgeTimer) nudgeTimer = setTimeout(() => { nudgeTimer = null; bus.emit('time'); }, 260);
+      return;
+    }
     src = v;
   } else {
     const im = imageEl(c.mediaId);

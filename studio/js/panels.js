@@ -1,15 +1,15 @@
 // ===== اللوحات: المكتبة (يسار) + الخصائص (يمين) =====
-import { S, bus, findClip, duration } from './state.js?v=7';
-import { FILTERS, EFFECTS, TRANSITIONS, STICKER_CATS, SHAPES, COLORS, TEXT_ANIMS, loadMusic, filterCSS } from './library.js?v=7';
-import { loadFontsList, previewFont, ensureFont } from './fonts.js?v=7';
+import { S, bus, findClip, duration } from './state.js?v=8';
+import { FILTERS, EFFECTS, TRANSITIONS, STICKER_CATS, SHAPES, COLORS, TEXT_ANIMS, loadMusic, filterCSS } from './library.js?v=8';
+import { loadFontsList, previewFont, ensureFont } from './fonts.js?v=8';
 import {
   addMediaClip, addTextClip, addStickerClip, addShapeClip, addMusicTrack, emitChange,
   setProp, applyFilterPreset, applyTransition, splitAt, duplicateClip, deleteClip, setTime, select, setAspect,
-} from './actions.js?v=7';
-import { deleteMedia, addFiles } from './media.js?v=7';
-import { renderAt } from './render.js?v=7';
-import { panelAI } from './ai.js?v=7';
-import { esc, icon, fmtShort, toast, clamp, $ } from './util.js?v=7';
+} from './actions.js?v=8';
+import { deleteMedia, addFiles } from './media.js?v=8';
+import { renderAt } from './render.js?v=8';
+import { panelAI } from './ai.js?v=8';
+import { esc, icon, fmtShort, toast, clamp, $ } from './util.js?v=8';
 
 const el = (id) => document.getElementById(id);
 
@@ -500,6 +500,7 @@ export function renderProps() {
 
   if (c.kind === 'video' || c.kind === 'audio') {
     p.appendChild(group('الصوت', 'music',
+      btnRow([['مؤثرات المسار (EQ/كومبريسور/ريفيرب)', 'sliders', () => openTrackFx(f.t)]]),
       rng('مستوى الصوت', Math.round((c.volume ?? 1) * 100), 0, 200, 1, (v) => { c.volume = v / 100; emitChange(false); }, (v) => v + '%'),
       rng('تلاشي دخول', c.fadeIn || 0, 0, 5, 0.1, (v) => { c.fadeIn = v; emitChange(); }, (v) => v.toFixed(1) + 'ث'),
       rng('تلاشي خروج', c.fadeOut || 0, 0, 5, 0.1, (v) => { c.fadeOut = v; emitChange(); }, (v) => v.toFixed(1) + 'ث'),

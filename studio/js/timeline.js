@@ -1,8 +1,8 @@
 // ===== التايم لاين =====
-import { S, bus, duration, findClip } from './state.js?v=7';
-import { setTime, select, emitChange, freeStart, addTrack, removeTrack, splitAt, duplicateClip, deleteClip } from './actions.js?v=7';
-import { drawPeaks } from './media.js?v=7';
-import { fmtShort, clamp, esc, icon } from './util.js?v=7';
+import { S, bus, duration, findClip } from './state.js?v=8';
+import { setTime, select, emitChange, freeStart, addTrack, removeTrack, splitAt, duplicateClip, deleteClip } from './actions.js?v=8';
+import { drawPeaks } from './media.js?v=8';
+import { fmtShort, clamp, esc, icon } from './util.js?v=8';
 
 const TH = { video: 58, text: 44, audio: 46 };
 const el = (id) => document.getElementById(id);
@@ -36,6 +36,7 @@ export function renderTimeline() {
     g.style.setProperty('--th', h + 'px');
     g.dataset.track = tr.id;
     g.innerHTML = `<span class="gname">${esc(tr.name)}</span>
+      ${tr.type === 'audio' || tr.type === 'video' ? `<button class="gbtn ${hasFx(tr) ? 'on' : ''}" data-act="fx" title="مؤثرات الصوت">${icon('sliders')}</button>` : ''}
       <button class="gbtn ${tr.muted ? 'on' : ''}" data-act="mute" title="كتم">${icon('volume')}</button>
       <button class="gbtn ${tr.hidden ? 'on' : ''}" data-act="hide" title="إخفاء">${icon('eye')}</button>
       <button class="gbtn ${tr.locked ? 'on' : ''}" data-act="lock" title="قفل">${icon('lock')}</button>`;
@@ -56,6 +57,11 @@ export function renderTimeline() {
   }
   tracks.style.width = wpx + 'px';
   positionPlayhead();
+}
+
+function hasFx(tr) {
+  const fx = tr.fx || {};
+  return ['gate', 'eq', 'comp', 'dist', 'delay', 'reverb', 'conv', 'duck'].some((k) => fx[k]?.on);
 }
 
 function pickStep() {
@@ -223,6 +229,7 @@ export function initTimeline() {
     if (!btn) return;
     const tr = S.proj.tracks.find((t) => t.id === btn.closest('.g-track').dataset.track);
     if (!tr) return;
+    if (btn.dataset.act === 'fx') { openTrackFx(tr); return; }
     if (btn.dataset.act === 'mute') tr.muted = !tr.muted;
     if (btn.dataset.act === 'hide') tr.hidden = !tr.hidden;
     if (btn.dataset.act === 'lock') tr.locked = !tr.locked;

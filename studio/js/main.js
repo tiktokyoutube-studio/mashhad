@@ -1,19 +1,19 @@
 // ===== نقطة التشغيل =====
-import { S, bus, newProject, duration, findClip, ASPECTS, undo, redo } from './state.js?v=7';
-import { db } from './db.js?v=7';
-import { fillIcons, icon, esc, toast, clamp, fmtShort, download } from './util.js?v=7';
-import { loadFontsList } from './fonts.js?v=7';
-import { addFiles, loadMediaFromDb, deleteMedia } from './media.js?v=7';
-import { renderAt, syncCanvasSize, activeAt } from './render.js?v=7';
-import { renderTimeline, initTimeline, positionPlayhead, pxPerSec } from './timeline.js?v=7';
-import { renderPanel, renderProps } from './panels.js?v=7';
+import { S, bus, newProject, duration, findClip, ASPECTS, undo, redo } from './state.js?v=8';
+import { db } from './db.js?v=8';
+import { fillIcons, icon, esc, toast, clamp, fmtShort, download } from './util.js?v=8';
+import { loadFontsList } from './fonts.js?v=8';
+import { addFiles, loadMediaFromDb, deleteMedia } from './media.js?v=8';
+import { renderAt, syncCanvasSize, activeAt } from './render.js?v=8';
+import { renderTimeline, initTimeline, positionPlayhead, pxPerSec } from './timeline.js?v=8';
+import { renderPanel, renderProps } from './panels.js?v=8';
 import {
   addMediaClip, addTextClip, splitAt, duplicateClip, deleteClip, select, setTime,
   addTrack, setAspect, emitChange, markDirty, autosave, addMusicTrack,
-} from './actions.js?v=7';
-import { play, stop, toggle, seek, setMasterVolume, setMuted, ensureAudio } from './playback.js?v=7';
-import { exportVideo, exportSupported, saveBlob } from './exporter.js?v=7';
-import { loadMusic } from './library.js?v=7';
+} from './actions.js?v=8';
+import { play, stop, toggle, seek, setMasterVolume, setMuted, ensureAudio } from './playback.js?v=8';
+import { exportVideo, exportSupported, saveBlob } from './exporter.js?v=8';
+import { loadMusic } from './library.js?v=8';
 
 const el = (id) => document.getElementById(id);
 
@@ -423,4 +423,5 @@ function buildMobileBar() {
   });
 }
 
+window.__mashhad = { measureFx, normFx, openTrackFx, refreshFx, S };
 init().catch((e) => { console.error(e); document.body.insertAdjacentHTML('beforeend', `<div style="position:fixed;bottom:10px;left:10px;right:10px;background:#3a1020;color:#fff;padding:10px;border-radius:10px;font-size:12px;z-index:999">خطأ في التشغيل: ${esc(e.message)}<pre style="white-space:pre-wrap;font-size:9px;opacity:.7">${esc((e.stack||'').slice(0,600))}</pre></div>`); });

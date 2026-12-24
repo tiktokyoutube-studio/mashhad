@@ -1,10 +1,10 @@
 // ===== محرك التشغيل والصوت =====
-import { S, bus, duration } from './state.js?v=7';
-import { renderAt, videoEl, allVideoEls } from './render.js?v=7';
-import { mediaUrl } from './media.js?v=7';
-import { clamp } from './util.js?v=7';
+import { S, bus, duration } from './state.js?v=8';
+import { renderAt, videoEl, allVideoEls } from './render.js?v=8';
+import { mediaUrl } from './media.js?v=8';
+import { clamp } from './util.js?v=8';
 
-export const audio = { ctx: null, master: null, dest: null, gains: new Map(), els: new Map(), srcs: new Map(), record: null };
+export const audio = { ctx: null, master: null, dest: null, gains: new Map(), els: new Map(), srcs: new Map(), chains: new Map(), duckTimer: null, record: null };
 
 export function ensureAudio() {
   if (audio.ctx) return audio.ctx;
@@ -25,11 +25,71 @@ export function audioDestination() {
   return audio.dest;
 }
 
-function gainFor(key) {
+// مسار المقطع: نلاقي المسار اللي فيه المقطع
+function trackOf(clipId) {
+  for (const tr of S.proj?.tracks || []) if (tr.clips.some((c) => c.id === clipId)) return tr;
+  return null;
+}
+
+// سلسلة مؤثرات المسار (تتبني مرة واحدة، وبعدها البارامترات بتتحدث)
+export function chainFor(track) {
   ensureAudio();
+  if (!track) return null;
+  let ch = audio.chains.get(track.id);
+  if (!ch) {
+    ch = buildChain(audio.ctx, track.fx || {}, audio.master);
+    audio.chains.set(track.id, ch);
+    startDuckLoop();
+  }
+  return ch;
+}
+
+export function refreshFx(track) {
+  const ch = audio.chains.get(track.id);
+  if (ch) ch.update(track.fx || {});
+  else if (track.clips.length) chainFor(track);
+}
+
+export function dropChain(trackId) {
+  const ch = audio.chains.get(trackId);
+  if (ch) { try { ch.out.disconnect(); ch.input.disconnect(); } catch (e) {} audio.chains.delete(trackId); }
+}
+
+// sidechain/ducking: نخفّض المسار لما مسار تاني (صوت/فيديو) يكون شغال
+function startDuckLoop() {
+  if (audio.duckTimer) return;
+  audio.duckTimer = setInterval(() => {
+    if (!audio.ctx) return;
+    const t = audio.ctx.currentTime;
+    const levels = new Map();
+    audio.chains.forEach((ch, id) => {
+      ch.analyser.getFloatTimeDomainData(ch.analyserBuf);
+      let s = 0;
+      for (let i = 0; i < ch.analyserBuf.length; i++) s += ch.analyserBuf[i] ** 2;
+      levels.set(id, Math.sqrt(s / ch.analyserBuf.length));
+    });
+    audio.chains.forEach((ch, id) => {
+      const tr = S.proj?.tracks.find((x) => x.id === id);
+      const duck = tr?.fx?.duck;
+      if (!duck || !duck.on) { ch.out.gain.setTargetAtTime(1, t, 0.08); return; }
+      let other = 0;
+      levels.forEach((v, k) => { if (k !== id) other = Math.max(other, v); });
+      const active = other > (duck.threshold ?? 0.04);
+      const target = active ? Math.max(0.05, 1 - (duck.amount ?? 0.6)) : 1;
+      ch.out.gain.setTargetAtTime(target, t, active ? 0.05 : 0.25);
+    });
+  }, 60);
+}
+
+function gainFor(clipOrKey) {
+  ensureAudio();
+  const clip = typeof clipOrKey === 'string' ? { id: clipOrKey } : clipOrKey;
+  const key = clip.id;
   if (audio.gains.has(key)) return audio.gains.get(key);
   const g = audio.ctx.createGain();
-  g.connect(audio.master);
+  const tr = trackOf(key);
+  const ch = tr ? chainFor(tr) : null;
+  g.connect(ch ? ch.input : audio.master);
   audio.gains.set(key, g);
   return g;
 }
@@ -70,7 +130,7 @@ function audioEl(clip) {
 }
 
 function clipGain(clip, t, startCtxTime) {
-  const g = gainFor(clip.id);
+  const g = gainFor(clip);
   const vol = clamp((clip.volume ?? 1) * (clip.muted ? 0 : 1), 0, 2);
   const now = startCtxTime;
   g.gain.cancelScheduledValues(now);

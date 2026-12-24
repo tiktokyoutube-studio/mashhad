@@ -422,3 +422,20 @@ input[type=range]::-moz-range-thumb{width:13px;height:13px;border:0;border-radiu
   .panel{padding-bottom:0}
   .panel-body{padding-bottom:70px}
 }
+
+/* ---------- مؤثرات الصوت ---------- */
+.fx-rack{display:flex;flex-direction:column;gap:8px;margin-top:12px;max-height:52vh;overflow:auto;padding-inline-end:4px}
+.fx-card{border:1px solid var(--line);border-radius:12px;background:var(--surface-2);padding:10px 11px;opacity:.62;transition:.18s}
+.fx-card.on{opacity:1;border-color:rgba(124,92,255,.55);background:linear-gradient(180deg,rgba(124,92,255,.12),var(--surface-2))}
+.fx-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.fx-name{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:800}
+.fx-name svg{width:15px;height:15px;color:var(--brand)}
+.fx-body{margin-top:8px;display:grid;gap:4px}
+.fx-card:not(.on) .fx-body{display:none}
+.sw{position:relative;display:inline-flex;width:40px;height:22px;flex:0 0 auto}
+.sw input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.sw i{position:absolute;inset:0;border-radius:20px;background:var(--surface-3);border:1px solid var(--line-2);transition:.18s}
+.sw i::after{content:"";position:absolute;top:2px;inset-inline-start:2px;width:16px;height:16px;border-radius:50%;background:#8e93a4;transition:.18s}
+.sw input:checked + i{background:var(--grad);border-color:transparent}
+.sw input:checked + i::after{background:#fff;transform:translateX(-18px)}
+.fx-out{background:#0a0a12;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:11px;line-height:1.7;color:#c9f7e4;white-space:pre-wrap;direction:ltr;text-align:left;margin-top:10px}

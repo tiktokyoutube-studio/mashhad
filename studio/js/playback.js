@@ -1,8 +1,8 @@
 // ===== محرك التشغيل والصوت =====
-import { S, bus, duration } from './state.js?v=4';
-import { renderAt, videoEl, allVideoEls } from './render.js?v=4';
-import { mediaUrl } from './media.js?v=4';
-import { clamp } from './util.js?v=4';
+import { S, bus, duration } from './state.js?v=5';
+import { renderAt, videoEl, allVideoEls } from './render.js?v=5';
+import { mediaUrl } from './media.js?v=5';
+import { clamp } from './util.js?v=5';
 
 export const audio = { ctx: null, master: null, dest: null, gains: new Map(), els: new Map(), srcs: new Map(), record: null };
 
@@ -63,6 +63,7 @@ function audioEl(clip) {
   a.src = mediaUrl(rec);
   a.preload = 'auto';
   a.crossOrigin = 'anonymous';
+  mediaPool().appendChild(a);
   audio.els.set(clip.id, a);
   sourceFor(a, clip.id);
   return a;

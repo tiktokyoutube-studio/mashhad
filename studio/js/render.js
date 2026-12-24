@@ -1,9 +1,9 @@
 // ===== محرّك الرسم: يجمع كل الطبقات في الكانفاس =====
-import { S } from './state.js?v=4';
-import { mediaUrl } from './media.js?v=4';
-import { filterCSS } from './library.js?v=4';
-import { ensureFont } from './fonts.js?v=4';
-import { clamp } from './util.js?v=4';
+import { S } from './state.js?v=5';
+import { mediaUrl } from './media.js?v=5';
+import { filterCSS } from './library.js?v=5';
+import { ensureFont } from './fonts.js?v=5';
+import { clamp } from './util.js?v=5';
 
 const vels = new Map(); // clipId -> video element
 const imgs = new Map(); // mediaId -> Image
@@ -21,6 +21,17 @@ export function syncCanvasSize() {
 }
 
 // ---------- media elements ----------
+export function mediaPool() {
+  let pool = document.getElementById('mediaPool');
+  if (!pool) {
+    pool = document.createElement('div');
+    pool.id = 'mediaPool';
+    pool.style.cssText = 'position:fixed;left:-9999px;top:0;width:2px;height:2px;overflow:hidden;opacity:.01;pointer-events:none';
+    document.body.appendChild(pool);
+  }
+  return pool;
+}
+
 export function videoEl(clip) {
   const rec = S.media[clip.mediaId];
   if (!rec) return null;
@@ -32,6 +43,7 @@ export function videoEl(clip) {
     v.playsInline = true;
     v.crossOrigin = 'anonymous';
     v.muted = false;
+    mediaPool().appendChild(v);
     v.addEventListener('loadeddata', () => { try { v.currentTime = Math.max(0, localFor(clip, S.time)); } catch (e) {} bus.emit('time'); });
     v.addEventListener('seeked', () => bus.emit('time'));
     vels.set(clip.id, v);

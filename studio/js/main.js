@@ -1,19 +1,19 @@
 // ===== نقطة التشغيل =====
-import { S, bus, newProject, duration, findClip, ASPECTS, undo, redo } from './state.js?v=4';
-import { db } from './db.js?v=4';
-import { fillIcons, icon, esc, toast, clamp, fmtShort, download } from './util.js?v=4';
-import { loadFontsList } from './fonts.js?v=4';
-import { addFiles, loadMediaFromDb, deleteMedia } from './media.js?v=4';
-import { renderAt, syncCanvasSize, activeAt } from './render.js?v=4';
-import { renderTimeline, initTimeline, positionPlayhead, pxPerSec } from './timeline.js?v=4';
-import { renderPanel, renderProps } from './panels.js?v=4';
+import { S, bus, newProject, duration, findClip, ASPECTS, undo, redo } from './state.js?v=5';
+import { db } from './db.js?v=5';
+import { fillIcons, icon, esc, toast, clamp, fmtShort, download } from './util.js?v=5';
+import { loadFontsList } from './fonts.js?v=5';
+import { addFiles, loadMediaFromDb, deleteMedia } from './media.js?v=5';
+import { renderAt, syncCanvasSize, activeAt } from './render.js?v=5';
+import { renderTimeline, initTimeline, positionPlayhead, pxPerSec } from './timeline.js?v=5';
+import { renderPanel, renderProps } from './panels.js?v=5';
 import {
   addMediaClip, addTextClip, splitAt, duplicateClip, deleteClip, select, setTime,
   addTrack, setAspect, emitChange, markDirty, autosave, addMusicTrack,
-} from './actions.js?v=4';
-import { play, stop, toggle, seek, setMasterVolume, setMuted, ensureAudio } from './playback.js?v=4';
-import { exportVideo, exportSupported, saveBlob } from './exporter.js?v=4';
-import { loadMusic } from './library.js?v=4';
+} from './actions.js?v=5';
+import { play, stop, toggle, seek, setMasterVolume, setMuted, ensureAudio } from './playback.js?v=5';
+import { exportVideo, exportSupported, saveBlob } from './exporter.js?v=5';
+import { loadMusic } from './library.js?v=5';
 
 const el = (id) => document.getElementById(id);
 

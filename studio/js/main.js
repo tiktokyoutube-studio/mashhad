@@ -1,22 +1,22 @@
 // ===== نقطة التشغيل =====
-import { S, bus, newProject, duration, findClip, ASPECTS, undo, redo } from './state.js?v=10';
-import { db } from './db.js?v=10';
-import { fillIcons, icon, esc, toast, clamp, fmtShort, download } from './util.js?v=10';
-import { loadFontsList } from './fonts.js?v=10';
-import { addFiles, loadMediaFromDb, deleteMedia } from './media.js?v=10';
-import { renderAt, syncCanvasSize, activeAt } from './render.js?v=10';
-import { renderTimeline, initTimeline, positionPlayhead, pxPerSec } from './timeline.js?v=10';
-import { renderPanel, renderProps } from './panels.js?v=10';
+import { S, bus, newProject, duration, findClip, ASPECTS, undo, redo } from './state.js?v=11';
+import { db } from './db.js?v=11';
+import { fillIcons, icon, esc, toast, clamp, fmtShort, download } from './util.js?v=11';
+import { loadFontsList } from './fonts.js?v=11';
+import { addFiles, loadMediaFromDb, deleteMedia } from './media.js?v=11';
+import { renderAt, syncCanvasSize, activeAt } from './render.js?v=11';
+import { renderTimeline, initTimeline, positionPlayhead, pxPerSec } from './timeline.js?v=11';
+import { renderPanel, renderProps } from './panels.js?v=11';
 import {
   addMediaClip, addTextClip, splitAt, duplicateClip, deleteClip, select, setTime,
   addTrack, setAspect, emitChange, markDirty, autosave, addMusicTrack,
-} from './actions.js?v=10';
-import { play, stop, toggle, seek, setMasterVolume, setMuted, ensureAudio } from './playback.js?v=10';
-import { exportVideo, exportSupported, saveBlob } from './exporter.js?v=10';
-import { measureFx, normFx } from './audiofx.js?v=10';
-import { openTrackFx } from './fxui.js?v=10';
-import { refreshFx } from './playback.js?v=10';
-import { loadMusic } from './library.js?v=10';
+} from './actions.js?v=11';
+import { play, stop, toggle, seek, setMasterVolume, setMuted, ensureAudio } from './playback.js?v=11';
+import { exportVideo, exportSupported, saveBlob } from './exporter.js?v=11';
+import { measureFx, normFx } from './audiofx.js?v=11';
+import { openTrackFx } from './fxui.js?v=11';
+import { refreshFx } from './playback.js?v=11';
+import { loadMusic } from './library.js?v=11';
 
 const el = (id) => document.getElementById(id);
 

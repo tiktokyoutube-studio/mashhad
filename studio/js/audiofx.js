@@ -99,6 +99,13 @@ export function buildChain(ctx, fxIn, dest) {
   const conv = ctx.createConvolver();
   conv.buffer = makeIR(ctx, fx.reverb.decay);
 
+  const limiter = ctx.createDynamicsCompressor();
+  limiter.threshold.value = -1.5;
+  limiter.knee.value = 0;
+  limiter.ratio.value = 20;
+  limiter.attack.value = 0.002;
+  limiter.release.value = 0.12;
+
   const out = ctx.createGain();
   const analyser = ctx.createAnalyser();
   analyser.fftSize = 1024;
@@ -115,13 +122,14 @@ export function buildChain(ctx, fxIn, dest) {
   dlIn.connect(delay); delay.connect(dlTone); dlTone.connect(fb); fb.connect(delay);
   dlTone.connect(dlWet); dlWet.connect(rvIn);
 
-  rvIn.connect(rvDry); rvDry.connect(out);
-  rvIn.connect(conv); conv.connect(rvWet); rvWet.connect(out);
+  rvIn.connect(rvDry); rvDry.connect(limiter);
+  rvIn.connect(conv); conv.connect(rvWet); rvWet.connect(limiter);
 
+  limiter.connect(out);
   out.connect(analyser);
   analyser.connect(dest);
 
-  const chain = { input, out, analyser, analyserBuf, nodes: { gate, eqL, eqM, eqH, comp, makeup, dDry, dWet, shaper, preGain, dlDry, dlWet, delay, fb, dlTone, rvDry, rvWet, conv }, fx };
+  const chain = { input, out, analyser, analyserBuf, limiter, nodes: { limiter, gate, eqL, eqM, eqH, comp, makeup, dDry, dWet, shaper, preGain, dlDry, dlWet, delay, fb, dlTone, rvDry, rvWet, conv }, fx };
 
   chain.update = (nextFx) => {
     const f = normFx(nextFx);

@@ -3,9 +3,10 @@ import {
   supabase, state, SUPABASE_URL, SUPABASE_ANON, esc, icon, fmtDur, fmtNum, fmtViews, timeAgo, fmtDate,
   avatarHtml, thumbUrl, publicUrl, videoUrl, toast, openModal, confirmDialog, dropdownMenu, copyText,
   MAX_UPLOAD_BYTES, applyTheme, hydrateChannels, loadMe, getAuthProviders, parseYoutubeId
-} from './lib.js?v=21';
-import { videoCard, emptyState, CATEGORIES, deleteVideoFlow } from './views-feed.js?v=21';
-import { suggestMeta, invalidatePool } from './ai.js?v=21';
+} from './lib.js?v=22';
+import { offlineList, offlineRemove, offlineClear, storageInfo, limitMB, setLimitMB, fmtBytes as offFmtBytes, requestPersist } from './offline.js?v=22';
+import { videoCard, emptyState, CATEGORIES, deleteVideoFlow } from './views-feed.js?v=22';
+import { suggestMeta, invalidatePool } from './ai.js?v=22';
 
 // ---------- auth ----------
 export async function openAuth(mode = 'login', method = 'password') {
@@ -446,7 +447,7 @@ export async function renderLibrary(root, params) {
   if (!state.me) { root.innerHTML = emptyState('سجّل دخول', 'مكتبتك (سجل المشاهدة، المحفوظات، القوائم) بتتحفظ في حسابك', 'تسجيل الدخول', '#/login', 'library'); return; }
   const tab = params.get('tab') || 'history';
   const { data: playlists } = await supabase.from('playlists').select('*').eq('owner', state.me.id).order('created_at');
-  const tabs = [['history', 'سجل المشاهدة'], ['watch_later', 'مشاهدة لاحقًا'], ['liked', 'أعجبني'], ['saved', 'المحفوظات'], ['playlists', 'قوائمي']];
+  const tabs = [['history', 'سجل المشاهدة'], ['watch_later', 'مشاهدة لاحقًا'], ['liked', 'أعجبني'], ['saved', 'المحفوظات'], ['offline', 'المنزّل'], ['playlists', 'قوائمي']];
   root.innerHTML = `
     <h1 class="h1">مكتبتي</h1>
     <div class="chip-row">${tabs.map(([k, l]) => `<a class="chip ${tab === k ? 'active' : ''}" href="#/library?tab=${k}">${l}</a>`).join('')}</div>
@@ -472,6 +473,64 @@ export async function renderLibrary(root, params) {
         };
       }
     });
+    return;
+  }
+
+  if (tab === 'offline') {
+    const rows = await offlineList();
+    const info = await storageInfo();
+    const pct = info.limitBytes ? Math.min(100, info.offlineBytes / info.limitBytes * 100) : 0;
+    body.innerHTML = `<div class="section-card">
+      <div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+        <div><h3 style="margin:0">المنزّل</h3><div class="sub">فيديوهات محفوظة جوه المتصفح — بتشتغل من غير نت</div></div>
+        <div class="row" style="gap:8px">
+          <button class="btn btn-sm" id="offPersist">تخزين دائم</button>
+          <button class="btn btn-sm" id="offClear">مسح الكل</button>
+        </div>
+      </div>
+      <div class="tiny muted" style="margin-top:10px">${offFmtBytes(info.offlineBytes)} من ${offFmtBytes(info.limitBytes)} • ${rows.length} فيديو</div>
+      <div class="off-bar"><i style="width:${pct.toFixed(1)}%"></i></div>
+      <div class="row" style="gap:10px;margin-top:12px;align-items:center;flex-wrap:wrap">
+        <label class="tiny muted">أقصى مساحة (ميجا)</label>
+        <input class="input" id="offLimit" type="number" min="50" step="50" value="${limitMB()}" style="max-width:130px">
+        <button class="btn btn-sm" id="offSaveLimit">حفظ</button>
+        <span class="tiny muted">لما توصل للحد، بمسح الأقدم لوحده.</span>
+      </div>
+    </div>
+    <div id="offList"></div>`;
+    const list = body.querySelector('#offList');
+    if (!rows.length) {
+      list.innerHTML = emptyState('مفيش حاجة منزّلة', 'اضغط «تنزيل للمشاهدة أوفلاين» في أي فيديو وهيظهر هنا', 'اتفرج على فيديو', '#/', 'download');
+    } else {
+      list.innerHTML = rows.map(r => {
+        const poster = r.poster ? URL.createObjectURL(r.poster) : '';
+        return `<div class="off-row">
+          ${poster ? `<img src="${poster}" alt="">` : '<div style="width:104px;height:58px;border-radius:8px;background:#000"></div>'}
+          <div class="grow">
+            <a href="#/watch/${r.id}" style="font-weight:700;font-size:14px">${esc(r.title)}</a>
+            <div class="tiny muted" style="margin-top:4px">${esc(r.channel || '')} • ${offFmtBytes(r.size)} • ${timeAgo(new Date(r.savedAt).toISOString())}</div>
+          </div>
+          <a class="btn btn-sm" href="#/watch/${r.id}">تشغيل</a>
+          <button class="btn btn-sm" data-deloff="${r.id}">مسح</button>
+        </div>`;
+      }).join('');
+      list.querySelectorAll('[data-deloff]').forEach(b => b.onclick = async () => {
+        await offlineRemove(b.dataset.deloff);
+        renderLibrary(root, params);
+      });
+    }
+    body.querySelector('#offClear').onclick = async () => {
+      if (!confirm('مسح كل الفيديوهات المنزّلة؟')) return;
+      await offlineClear(); toast('اتمسح كله', 'ok'); renderLibrary(root, params);
+    };
+    body.querySelector('#offSaveLimit').onclick = () => {
+      setLimitMB(Number(body.querySelector('#offLimit').value));
+      toast('اتحفظ الحد', 'ok'); renderLibrary(root, params);
+    };
+    body.querySelector('#offPersist').onclick = async () => {
+      const ok = await requestPersist();
+      toast(ok ? 'المتصفح وافق على التخزين الدائم' : 'المتصفح مش سامح بالتخزين الدائم — التنزيل شغال برضه بس ممكن يتمسح لو المساحة قلت', ok ? 'ok' : 'err');
+    };
     return;
   }
 

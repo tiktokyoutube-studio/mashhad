@@ -3,12 +3,12 @@ import {
   supabase, state, esc, icon, fmtDur, fmtNum, fmtViews, timeAgo, fmtDate, avatarHtml, thumbUrl,
   publicUrl, videoUrl, hydrateChannels, toast, openModal, confirmDialog, dropdownMenu, copyText, MAX_UPLOAD_BYTES,
   isYoutube, ytEmbedUrl, isArchive, archiveEmbedUrl, archiveStreamUrl, isAudio
-} from './lib.js?v=30';
-import { loadPool, rankDocs, moderateComment, invalidatePool } from './ai.js?v=30';
-import { offlineDownload, offlineUrlFor, offlineGet, offlineSource, offlineBlockedReason, fmtBytes as offFmtBytes } from './offline.js?v=30';
-import { adSlot } from './ads.js?v=30';
-import { openShareSheet, referralSource } from './lib.js?v=30';
-import { createPlayer } from './player.js?v=30';
+} from './lib.js?v=31';
+import { loadPool, rankDocs, moderateComment, invalidatePool } from './ai.js?v=31';
+import { offlineDownload, offlineUrlFor, offlineGet, offlineSource, offlineBlockedReason, fmtBytes as offFmtBytes } from './offline.js?v=31';
+import { adSlot } from './ads.js?v=31';
+import { openShareSheet, referralSource } from './lib.js?v=31';
+import { createPlayer } from './player.js?v=31';
 
 export const CATEGORIES = [
   { id: 'all', label: 'الكل', icon: 'sparkles' },
@@ -47,7 +47,7 @@ export function videoShareUrl(v) {
 }
 
 // ---------- ads ----------
-import { currentCfg as adsCfg } from './ads.js?v=30';
+import { currentCfg as adsCfg } from './ads.js?v=31';
 
 // ---------- cards ----------
 function licShort(lic) {
@@ -67,7 +67,8 @@ export function videoCard(v, { compact = false, showPrivacy = false } = {}) {
   return `<article class="vcard" data-vid="${v.id}">
     <a class="vthumb" href="#/watch/${v.id}" aria-label="${esc(v.title)}">
       ${thumb ? `<img src="${esc(thumb)}" alt="" loading="lazy">` : `<div class="skel" style="height:100%;border-radius:0"></div>`}
-      ${isAudio(v) ? `<span class="short-badge" style="background:linear-gradient(135deg,#7c5cff,#0f8f6f)">${icon('music')}موسيقى</span>`
+      ${v.source === 'commons' ? `<span class="short-badge" style="background:linear-gradient(135deg,#0f8f6f,#7c5cff)">${icon('flag')}مصري</span>`
+        : isAudio(v) ? `<span class="short-badge" style="background:linear-gradient(135deg,#7c5cff,#0f8f6f)">${icon('music')}موسيقى</span>`
         : v.source === 'youtube' ? `<span class="short-badge" style="background:linear-gradient(135deg,#ff2d55,#ff7a45)">${icon('play')}يوتيوب</span>`
         : v.open_source ? `<span class="short-badge lic" style="background:rgba(10,10,14,.72)">${icon('globe')}${esc(licShort(v.license))}</span>`
         : v.is_short ? `<span class="short-badge">${icon('bolt')}شورت</span>` : ''}
@@ -204,7 +205,7 @@ export async function deleteVideoFlow(v) {
 
 // ---------- home ----------
 export async function renderHome(root) {
-  const chip0 = state.chips || 'all';
+  const chip0 = state.chips || 'egyptian';
   root.innerHTML = `
     <div class="chip-row">${CATEGORIES.map(c => `<button class="chip ${chip0 === c.id ? 'active' : ''}" data-cat="${c.id}">${icon(c.icon)} ${c.label}</button>`).join('')}</div>
     ${adSlot(adsCfg(), 'home_top', { className: 'ad-wide' })}
@@ -621,6 +622,12 @@ export async function renderWatch(root, params) {
     </div>`;
     const v = root.querySelector('#arcVideo');
     v.addEventListener('playing', () => { supabase.rpc('record_view', { p_video: video.id, p_session: state.sessionId, p_source: 'watch' }).then(() => {}); }, { once: true });
+  } else if (video.source === 'commons' && video.embed_file) {
+    root.querySelector('#playerMount').innerHTML = `<div class="player-wrap" style="aspect-ratio:16/9">
+      <video id="arcVideo" src="${esc(video.embed_file)}" poster="${esc(video.thumbnail_path || '')}" controls playsinline preload="metadata" style="width:100%;height:100%;background:#000"></video>
+    </div>`;
+    const v = root.querySelector('#arcVideo');
+    if (v) v.addEventListener('playing', () => { supabase.rpc('record_view', { p_video: video.id, p_session: state.sessionId, p_source: 'watch' }).then(() => {}); }, { once: true });
   } else if (isAudio(video)) {
     const poster = thumbUrl(video);
     const src = archiveStreamUrl(video);

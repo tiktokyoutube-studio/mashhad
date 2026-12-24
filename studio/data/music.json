@@ -1,0 +1,205 @@
+{
+ "note": "مكتبة موسيقى أصلية (عود، قانون، ناي، طبلة) بإنتاج استوديو مشهد — مجانية للاستخدام. لإضافة مقاطع خارجية: لازم رخصة واضحة (CC0/CC-BY/Pixabay) مع اسم الفنان ورابط المصدر.",
+ "tracks": [
+  {
+   "id": "cairo-night",
+   "title": "ليل القاهرة",
+   "artist": "استوديو مشهد",
+   "license": "مجاني للاستخدام (بدون حقوق) — إنتاج أصلي",
+   "licenseUrl": "https://tiktokyoutube-studio.github.io/mashhad/studio/",
+   "sourceUrl": "https://tiktokyoutube-studio.github.io/mashhad/studio/",
+   "file": "data/audio/cairo-night.mp3",
+   "dur": 36.5,
+   "tags": "عود وطبلة، هادئ · مقام حجاز"
+  },
+  {
+   "id": "maulid",
+   "title": "مولد",
+   "artist": "استوديو مشهد",
+   "license": "مجاني للاستخدام (بدون حقوق) — إنتاج أصلي",
+   "licenseUrl": "https://tiktokyoutube-studio.github.io/mashhad/studio/",
+   "sourceUrl": "https://tiktokyoutube-studio.github.io/mashhad/studio/",
+   "file": "data/audio/maulid.mp3",
+   "dur": 28.7,
+   "tags": "قانون سريع، فرح · مقام حجاز"
+  },
+  {
+   "id": "nile-calm",
+   "title": "نيل هادي",
+   "artist": "استوديو مشهد",
+   "license": "مجاني للاستخدام (بدون حقوق) — إنتاج أصلي",
+   "licenseUrl": "https://tiktokyoutube-studio.github.io/mashhad/studio/",
+   "sourceUrl": "https://tiktokyoutube-studio.github.io/mashhad/studio/",
+   "file": "data/audio/nile-calm.mp3",
+   "dur": 29.4,
+   "tags": "ناي، سكون · مقام بياتي"
+  },
+  {
+   "id": "khan-market",
+   "title": "سوق خان",
+   "artist": "استوديو مشهد",
+   "license": "مجاني للاستخدام (بدون حقوق) — إنتاج أصلي",
+   "licenseUrl": "https://tiktokyoutube-studio.github.io/mashhad/studio/",
+   "sourceUrl": "https://tiktokyoutube-studio.github.io/mashhad/studio/",
+   "file": "data/audio/khan-market.mp3",
+   "dur": 30.7,
+   "tags": "قانون نشيط · مقام كرد"
+  },
+  {
+   "id": "hanin",
+   "title": "حنين",
+   "artist": "استوديو مشهد",
+   "license": "مجاني للاستخدام (بدون حقوق) — إنتاج أصلي",
+   "licenseUrl": "https://tiktokyoutube-studio.github.io/mashhad/studio/",
+   "sourceUrl": "https://tiktokyoutube-studio.github.io/mashhad/studio/",
+   "file": "data/audio/hanin.mp3",
+   "dur": 27.9,
+   "tags": "عود بطيء، شجن · مقام راست"
+  },
+  {
+   "id": "mahragan",
+   "title": "مهرجان",
+   "artist": "استوديو مشهد",
+   "license": "مجاني للاستخدام (بدون حقوق) — إنتاج أصلي",
+   "licenseUrl": "https://tiktokyoutube-studio.github.io/mashhad/studio/",
+   "sourceUrl": "https://tiktokyoutube-studio.github.io/mashhad/studio/",
+   "file": "data/audio/mahragan.mp3",
+   "dur": 34.0,
+   "tags": "إيقاع إلكتروني سريع · مهرجانات"
+  },
+  {
+   "id": "sahara",
+   "title": "صحرا",
+   "artist": "استوديو مشهد",
+   "license": "مجاني للاستخدام (بدون حقوق) — إنتاج أصلي",
+   "licenseUrl": "https://tiktokyoutube-studio.github.io/mashhad/studio/",
+   "sourceUrl": "https://tiktokyoutube-studio.github.io/mashhad/studio/",
+   "file": "data/audio/sahara.mp3",
+   "dur": 34.3,
+   "tags": "ناي واسع، سينمائي · مقام كرد"
+  },
+  {
+   "id": "fagr",
+   "title": "فجر",
+   "artist": "استوديو مشهد",
+   "license": "مجاني للاستخدام (بدون حقوق) — إنتاج أصلي",
+   "licenseUrl": "https://tiktokyoutube-studio.github.io/mashhad/studio/",
+   "sourceUrl": "https://tiktokyoutube-studio.github.io/mashhad/studio/",
+   "file": "data/audio/fagr.mp3",
+   "dur": 26.0,
+   "tags": "قانون هادي · مقام نهاوند"
+  },
+  {
+   "id": "tabla-loop",
+   "title": "طبلة",
+   "artist": "استوديو مشهد",
+   "license": "مجاني للاستخدام (بدون حقوق) — إنتاج أصلي",
+   "licenseUrl": "https://tiktokyoutube-studio.github.io/mashhad/studio/",
+   "sourceUrl": "https://tiktokyoutube-studio.github.io/mashhad/studio/",
+   "file": "data/audio/tabla-loop.mp3",
+   "dur": 29.7,
+   "tags": "إيقاع طبلة للخلفية · إيقاع"
+  },
+  {
+   "id": "oud-taqsim",
+   "title": "تقاسيم عود",
+   "artist": "استوديو مشهد",
+   "license": "مجاني للاستخدام (بدون حقوق) — إنتاج أصلي",
+   "licenseUrl": "https://tiktokyoutube-studio.github.io/mashhad/studio/",
+   "sourceUrl": "https://tiktokyoutube-studio.github.io/mashhad/studio/",
+   "file": "data/audio/oud-taqsim.mp3",
+   "dur": 31.1,
+   "tags": "عود منفرد، تقاسيم · مقام بياتي"
+  },
+  {
+   "id": "beit-hikma",
+   "title": "بيت الحكمة",
+   "artist": "استوديو مشهد",
+   "license": "مجاني للاستخدام (بدون حقوق) — إنتاج أصلي",
+   "licenseUrl": "https://tiktokyoutube-studio.github.io/mashhad/studio/",
+   "sourceUrl": "https://tiktokyoutube-studio.github.io/mashhad/studio/",
+   "file": "data/audio/beit-hikma.mp3",
+   "dur": 24.9,
+   "tags": "ناي سينمائي · مقام راست"
+  },
+  {
+   "id": "zenqa",
+   "title": "زنقة",
+   "artist": "استوديو مشهد",
+   "license": "مجاني للاستخدام (بدون حقوق) — إنتاج أصلي",
+   "licenseUrl": "https://tiktokyoutube-studio.github.io/mashhad/studio/",
+   "sourceUrl": "https://tiktokyoutube-studio.github.io/mashhad/studio/",
+   "file": "data/audio/zenqa.mp3",
+   "dur": 33.0,
+   "tags": "بيت هيب هوب بلمسة شرقية · إيقاع"
+  }
+ ],
+ "sfx": [
+  {
+   "id": "whoosh",
+   "title": "هوا / انتقال",
+   "artist": "استوديو مشهد",
+   "license": "مجاني للاستخدام (بدون حقوق) — إنتاج أصلي",
+   "licenseUrl": "https://tiktokyoutube-studio.github.io/mashhad/studio/",
+   "sourceUrl": "https://tiktokyoutube-studio.github.io/mashhad/studio/",
+   "file": "data/audio/sfx-whoosh.mp3",
+   "dur": 0.9,
+   "tags": "مؤثر صوتي"
+  },
+  {
+   "id": "pop",
+   "title": "بوب",
+   "artist": "استوديو مشهد",
+   "license": "مجاني للاستخدام (بدون حقوق) — إنتاج أصلي",
+   "licenseUrl": "https://tiktokyoutube-studio.github.io/mashhad/studio/",
+   "sourceUrl": "https://tiktokyoutube-studio.github.io/mashhad/studio/",
+   "file": "data/audio/sfx-pop.mp3",
+   "dur": 0.2,
+   "tags": "مؤثر صوتي"
+  },
+  {
+   "id": "click",
+   "title": "كليك",
+   "artist": "استوديو مشهد",
+   "license": "مجاني للاستخدام (بدون حقوق) — إنتاج أصلي",
+   "licenseUrl": "https://tiktokyoutube-studio.github.io/mashhad/studio/",
+   "sourceUrl": "https://tiktokyoutube-studio.github.io/mashhad/studio/",
+   "file": "data/audio/sfx-click.mp3",
+   "dur": 0.1,
+   "tags": "مؤثر صوتي"
+  },
+  {
+   "id": "riser",
+   "title": "تصعيد",
+   "artist": "استوديو مشهد",
+   "license": "مجاني للاستخدام (بدون حقوق) — إنتاج أصلي",
+   "licenseUrl": "https://tiktokyoutube-studio.github.io/mashhad/studio/",
+   "sourceUrl": "https://tiktokyoutube-studio.github.io/mashhad/studio/",
+   "file": "data/audio/sfx-riser.mp3",
+   "dur": 1.6,
+   "tags": "مؤثر صوتي"
+  },
+  {
+   "id": "shutter",
+   "title": "كاميرا",
+   "artist": "استوديو مشهد",
+   "license": "مجاني للاستخدام (بدون حقوق) — إنتاج أصلي",
+   "licenseUrl": "https://tiktokyoutube-studio.github.io/mashhad/studio/",
+   "sourceUrl": "https://tiktokyoutube-studio.github.io/mashhad/studio/",
+   "file": "data/audio/sfx-shutter.mp3",
+   "dur": 0.3,
+   "tags": "مؤثر صوتي"
+  },
+  {
+   "id": "boom",
+   "title": "انفجار",
+   "artist": "استوديو مشهد",
+   "license": "مجاني للاستخدام (بدون حقوق) — إنتاج أصلي",
+   "licenseUrl": "https://tiktokyoutube-studio.github.io/mashhad/studio/",
+   "sourceUrl": "https://tiktokyoutube-studio.github.io/mashhad/studio/",
+   "file": "data/audio/sfx-boom.mp3",
+   "dur": 1.1,
+   "tags": "مؤثر صوتي"
+  }
+ ]
+}

@@ -20,6 +20,7 @@ function sideNavHtml() {
     <a class="side-item" href="#/" data-nav="home">${icon('home')}<span>الرئيسية</span></a>
     <a class="side-item" href="#/shorts" data-nav="shorts">${icon('bolt')}<span>شورتس</span></a>
     <a class="side-item" href="#/subs" data-nav="subs">${icon('users')}<span>اشتراكاتي</span></a>
+    <a class="side-item" href="studio/" data-nav="montage">${icon('film')}<span>استوديو المونتاج</span></a>
     <div class="side-sep"></div>
     <div class="side-title">مكتبتي</div>
     <a class="side-item" href="#/library?tab=history" data-nav="history">${icon('history')}<span>سجل المشاهدة</span></a>

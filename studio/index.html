@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<title>استوديو المونتاج — مشهد</title>
+<meta name="description" content="استوديو مونتاج داخل المتصفح: تايم لاين متعدد المسارات، خطوط عربية وإنجليزية، مؤثرات وانتقالات، وموسيقى مصرية مجانية، وتصدير MP4.">
+<meta name="theme-color" content="#0b0b10">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/studio.css?v=1">
+</head>
+<body>
+
+<header class="top">
+  <div class="top-start">
+    <a class="brand" href="../" title="رجوع إلى مشهد">
+      <img src="../assets/logo.svg" alt="" width="30" height="30">
+      <span>مشهد</span>
+    </a>
+    <span class="brand-sep">/</span>
+    <div class="proj-name" id="projName" contenteditable="true" spellcheck="false">مشروع بدون اسم</div>
+  </div>
+
+  <div class="top-mid">
+    <div class="seg" id="aspectSeg" role="group" aria-label="نسبة العرض">
+      <button data-aspect="16:9" class="on">16:9</button>
+      <button data-aspect="9:16">9:16</button>
+      <button data-aspect="1:1">1:1</button>
+      <button data-aspect="4:5">4:5</button>
+    </div>
+  </div>
+
+  <div class="top-end">
+    <span class="save-chip" id="saveChip">تم الحفظ</span>
+    <button class="ibtn" id="undoBtn" title="تراجع (Ctrl+Z)" data-icon="undo"></button>
+    <button class="ibtn" id="redoBtn" title="إعادة (Ctrl+Y)" data-icon="redo"></button>
+    <button class="ibtn" id="projBtn" title="مشاريعي" data-icon="folder"></button>
+    <button class="ibtn" id="helpBtn" title="اختصارات ومساعدة" data-icon="help"></button>
+    <button class="btn-grad" id="exportBtn" data-icon="download">تصدير</button>
+  </div>
+</header>
+
+<main class="editor" id="editor">
+
+  <!-- ===== left library panel ===== -->
+  <aside class="panel" id="panel">
+    <div class="tabs" id="tabs">
+      <button class="tab on" data-tab="media" data-icon="upload">وسائط</button>
+      <button class="tab" data-tab="text" data-icon="text">نص</button>
+      <button class="tab" data-tab="fonts" data-icon="font">خطوط</button>
+      <button class="tab" data-tab="music" data-icon="music">موسيقى</button>
+      <button class="tab" data-tab="fx" data-icon="sparkles">مؤثرات</button>
+      <button class="tab" data-tab="stickers" data-icon="smile">ستيكرز</button>
+      <button class="tab" data-tab="shapes" data-icon="shapes">أشكال</button>
+      <button class="tab" data-tab="trans" data-icon="shuffle">انتقالات</button>
+      <button class="tab" data-tab="ai" data-icon="sparkles">ذكاء اصطناعي</button>
+    </div>
+    <div class="panel-body" id="panelBody"></div>
+  </aside>
+
+  <!-- ===== stage ===== -->
+  <section class="stage-wrap">
+    <div class="stage" id="stage">
+      <canvas id="canvas" width="1920" height="1080"></canvas>
+      <div class="stage-hint" id="stageHint">اسحب فيديو أو صورة هنا، أو ابدأ من مكتبة الوسائط</div>
+    </div>
+    <div class="transport">
+      <button class="ibtn" id="prevBtn" data-icon="back" title="للبداية"></button>
+      <button class="play" id="playBtn" data-icon="play" title="تشغيل (مسافة)"></button>
+      <button class="ibtn" id="nextBtn" data-icon="fwd" title="للنهاية"></button>
+      <div class="tc" id="tc">00:00:00<span class="tc-frames">:00</span></div>
+      <div class="vol-wrap"><button class="ibtn" id="muteBtn" data-icon="volume"></button><input type="range" id="masterVol" min="0" max="1" step="0.01" value="1"></div>
+      <div class="spacer"></div>
+      <button class="ibtn" id="fitBtn" data-icon="fit" title="ملء الشاشة"></button>
+    </div>
+  </section>
+
+  <!-- ===== properties ===== -->
+  <aside class="props" id="props"></aside>
+
+  <!-- ===== timeline ===== -->
+  <section class="timeline" id="timeline">
+    <div class="tl-tools">
+      <button class="tbtn" id="splitBtn" data-icon="scissors" title="تقسيم عند المؤشر (S)">تقسيم</button>
+      <button class="tbtn" id="dupBtn" data-icon="copy" title="تكرار (Ctrl+D)">تكرار</button>
+      <button class="tbtn" id="delBtn" data-icon="trash" title="حذف (Delete)">حذف</button>
+      <span class="tl-sep"></span>
+      <button class="tbtn" id="addTextBtn" data-icon="text">نص</button>
+      <button class="tbtn" id="addTrackBtn" data-icon="plus">مسار</button>
+      <span class="tl-sep"></span>
+      <button class="tbtn" id="snapBtn" data-icon="magnet" title="الالتصاق">التصاق</button>
+      <div class="spacer"></div>
+      <div class="zoom">
+        <button class="ibtn sm" id="zoomOut" data-icon="minus"></button>
+        <input type="range" id="zoom" min="20" max="260" step="2" value="70">
+        <button class="ibtn sm" id="zoomIn" data-icon="plus"></button>
+      </div>
+    </div>
+    <div class="tl-body" dir="ltr">
+      <div class="tl-gutter" id="gutter"></div>
+      <div class="tl-scroll" id="tlScroll">
+        <div class="tl-inner" id="tlInner">
+          <div class="ruler" id="ruler"></div>
+          <div class="tracks" id="tracks"></div>
+          <div class="playhead" id="playhead"><span class="ph-head"></span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="sheet" id="sheet" hidden>
+  <div class="sheet-bg" data-close></div>
+  <div class="sheet-card" id="sheetCard"></div>
+</div>
+
+<div class="modal" id="modal" hidden>
+  <div class="modal-bg" data-close></div>
+  <div class="modal-card" id="modalCard"></div>
+</div>
+
+<input type="file" id="fileInput" multiple accept="video/*,image/*,audio/*" hidden>
+<input type="file" id="projInput" accept=".mashhad,.json" hidden>
+<div class="toasts" id="toasts"></div>
+
+<script type="module" src="js/main.js?v=1"></script>
+</body>
+</html>

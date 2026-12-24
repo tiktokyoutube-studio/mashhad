@@ -3,12 +3,12 @@ import {
   supabase, state, esc, icon, fmtDur, fmtNum, fmtViews, timeAgo, fmtDate, avatarHtml, thumbUrl,
   publicUrl, videoUrl, hydrateChannels, toast, openModal, confirmDialog, dropdownMenu, copyText, MAX_UPLOAD_BYTES,
   isYoutube, ytEmbedUrl, isArchive, archiveEmbedUrl, archiveStreamUrl, isAudio
-} from './lib.js?v=37';
-import { loadPool, rankDocs, moderateComment, invalidatePool } from './ai.js?v=37';
-import { offlineDownload, offlineUrlFor, offlineGet, offlineSource, offlineBlockedReason, fmtBytes as offFmtBytes } from './offline.js?v=37';
-import { adSlot } from './ads.js?v=37';
-import { openShareSheet, referralSource } from './lib.js?v=37';
-import { createPlayer } from './player.js?v=37';
+} from './lib.js?v=38';
+import { loadPool, rankDocs, moderateComment, invalidatePool } from './ai.js?v=38';
+import { offlineDownload, offlineUrlFor, offlineGet, offlineSource, offlineBlockedReason, fmtBytes as offFmtBytes } from './offline.js?v=38';
+import { adSlot } from './ads.js?v=38';
+import { openShareSheet, referralSource } from './lib.js?v=38';
+import { createPlayer } from './player.js?v=38';
 
 export const CATEGORIES = [
   { id: 'all', label: 'الكل', icon: 'sparkles' },
@@ -24,7 +24,7 @@ export const CATEGORIES = [
   { id: 'music_lib', label: 'موسيقى', icon: 'music' },
   { id: 'fresh', label: 'جديد', icon: 'bolt' },
   { id: 'egyptian', label: 'مصري', icon: 'flag' },
-  { id: 'opensource', label: 'أرشيف', icon: 'globe' },
+  { id: 'opensource', label: 'مختارات', icon: 'globe' },
   { id: 'redsea', label: 'أرشيف البحر الأحمر', icon: 'globe' }
 ];
 
@@ -48,7 +48,7 @@ export function videoShareUrl(v) {
 }
 
 // ---------- ads ----------
-import { currentCfg as adsCfg } from './ads.js?v=37';
+import { currentCfg as adsCfg } from './ads.js?v=38';
 
 // ---------- cards ----------
 function licShort(lic) {
@@ -232,10 +232,10 @@ export async function renderHome(root) {
     if (chip === 'opensource') {
       const { data, error } = await supabase.from('videos')
         .select('*, profiles!videos_owner_fkey(id,username,display_name,avatar_url)')
-        .eq('visibility', 'public').eq('source', 'archive').eq('is_short', false)
+        .eq('visibility', 'public').eq('is_short', false).contains('tags', ['مختارات'])
         .order('views', { ascending: false }).order('published_at', { ascending: false })
         .range(offset, offset + 11);
-      if (error) toast('مشكلة في تحميل الأرشيف', 'err');
+      if (error) toast('مشكلة في تحميل المختارات', 'err');
       rows = (data || []).map(r => ({ ...r, channel: r.profiles }));
     } else if (chip === 'all' || chip === 'fresh') {
       // الرئيسية = المحتوى الجديد والأصلي فقط (بدون أرشيف)

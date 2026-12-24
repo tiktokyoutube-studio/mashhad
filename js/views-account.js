@@ -3,10 +3,11 @@ import {
   supabase, state, SUPABASE_URL, SUPABASE_ANON, esc, icon, fmtDur, fmtNum, fmtViews, timeAgo, fmtDate,
   avatarHtml, thumbUrl, publicUrl, videoUrl, toast, openModal, confirmDialog, dropdownMenu, copyText,
   MAX_UPLOAD_BYTES, applyTheme, hydrateChannels, loadMe, getAuthProviders, parseYoutubeId
-} from './lib.js?v=23';
-import { offlineList, offlineRemove, offlineClear, storageInfo, limitMB, setLimitMB, fmtBytes as offFmtBytes, requestPersist } from './offline.js?v=23';
-import { videoCard, emptyState, CATEGORIES, deleteVideoFlow } from './views-feed.js?v=23';
-import { suggestMeta, invalidatePool } from './ai.js?v=23';
+} from './lib.js?v=24';
+import { loadAds, saveAds, currentCfg as adsCurrent } from './ads.js?v=24';
+import { offlineList, offlineRemove, offlineClear, storageInfo, limitMB, setLimitMB, fmtBytes as offFmtBytes, requestPersist } from './offline.js?v=24';
+import { videoCard, emptyState, CATEGORIES, deleteVideoFlow } from './views-feed.js?v=24';
+import { suggestMeta, invalidatePool } from './ai.js?v=24';
 
 // ---------- auth ----------
 export async function openAuth(mode = 'login', method = 'password') {
@@ -796,6 +797,11 @@ export async function renderAdmin(root) {
       <h3>معاينة الترتيب الحالي</h3><div class="sub">أول 8 فيديوهات في صفحتك الرئيسية بالأوزان الحالية</div>
       <div id="preview" class="muted small">جاري...</div>
     </div>
+    <div class="section-card" id="adsCard">
+      <h3>الإعلانات</h3>
+      <div class="sub">أماكن الإعلان بتتحدد هنا. أي مكان من غير zone أو متوقف → بيختفي من الصفحة خالص. مفيش إعلان فوق زرار التشغيل ولا popunder.</div>
+      <div id="adsForm" class="muted small">جاري...</div>
+    </div>
     <div class="section-card">
       <h3>الفيديوهات المخفية</h3><div class="sub">الفيديوهات اللي اتخفت مش بتظهر في الرئيسية ولا الشورتس ولا البحث ولا المساعد. اضغط «إظهار» لرجوعها.</div>
       <div id="hiddenList" class="muted small">جاري...</div>
@@ -808,6 +814,57 @@ export async function renderAdmin(root) {
         <div class="cactions"><button data-ap="${c.id}">موافقة</button><button data-hd="${c.id}">إخفاء</button><button data-dl="${c.id}">حذف</button></div>
       </div></div>`).join('') : '<div class="muted small">مفيش تعليقات معلّقة.</div>'}
     </div>`;
+
+  async function loadAdsForm() {
+    const box = root.querySelector('#adsForm');
+    if (!box) return;
+    const cfg = await loadAds(true);
+    const rows = [
+      ['home_top', 'بانر أعلى الصفحة الرئيسية'],
+      ['home_infeed', 'بانر بين صفوف الفيديوهات'],
+      ['watch_side', 'بانر جنب المشغل'],
+      ['watch_comments', 'إعلان بين التعليقات']
+    ];
+    box.innerHTML = `
+      <div class="row" style="gap:14px;flex-wrap:wrap;align-items:center;margin-bottom:12px">
+        <label class="row" style="gap:6px;align-items:center"><input type="checkbox" id="adsEnabled" ${cfg.enabled ? 'checked' : ''}> تشغيل الإعلانات</label>
+        <label class="tiny muted">الشبكة:</label>
+        <select class="input" id="adsProvider" style="max-width:180px">
+          <option value="monetag" ${cfg.provider === 'monetag' ? 'selected' : ''}>Monetag</option>
+          <option value="adsterra" ${cfg.provider === 'adsterra' ? 'selected' : ''}>Adsterra</option>
+        </select>
+      </div>
+      ${rows.map(([k, label]) => `<div class="row" style="gap:10px;align-items:center;margin-bottom:8px;flex-wrap:wrap">
+        <label class="row" style="gap:6px;align-items:center;min-width:230px"><input type="checkbox" data-on="${k}" ${cfg.placements[k].on ? 'checked' : ''}> ${label}</label>
+        <input class="input" data-zone="${k}" placeholder="zone ID" value="${esc(cfg.placements[k].zone)}" style="max-width:280px">
+      </div>`).join('')}
+      <div class="row" style="gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap">
+        <label class="row" style="gap:6px;align-items:center"><input type="checkbox" id="interOn" ${cfg.interstitial.on ? 'checked' : ''}> Interstitial عند التنقل</label>
+        <input class="input" id="interZone" placeholder="zone ID" value="${esc(cfg.interstitial.zone)}" style="max-width:220px">
+        <label class="tiny muted">كل</label>
+        <input class="input" id="interEvery" type="number" min="1" value="${cfg.interstitial.every}" style="max-width:90px">
+        <span class="tiny muted">تنقّل</span>
+      </div>
+      <div class="row" style="margin-top:14px"><button class="btn btn-primary" id="adsSave">حفظ الإعدادات</button></div>`;
+    box.querySelector('#adsSave').onclick = async () => {
+      const next = {
+        enabled: box.querySelector('#adsEnabled').checked,
+        provider: box.querySelector('#adsProvider').value,
+        placements: {},
+        interstitial: {
+          on: box.querySelector('#interOn').checked,
+          zone: box.querySelector('#interZone').value.trim(),
+          every: Number(box.querySelector('#interEvery').value) || 5
+        }
+      };
+      rows.forEach(([k]) => {
+        next.placements[k] = { on: box.querySelector(`[data-on="${k}"]`).checked, zone: box.querySelector(`[data-zone="${k}"]`).value.trim() };
+      });
+      const err = await saveAds(next);
+      toast(err ? 'مش قادر أحفظ' : 'اتحفظت إعدادات الإعلانات', err ? 'err' : 'ok');
+    };
+  }
+  loadAdsForm();
 
   async function loadHidden() {
     const box = root.querySelector('#hiddenList');

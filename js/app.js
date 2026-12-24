@@ -1,14 +1,14 @@
 // ===== مشهد — app shell + router =====
 import {
   supabase, state, loadMe, applyTheme, icon, esc, avatarHtml, fmtNum, timeAgo, toast, hydrateIcons, openModal, dropdownMenu
-} from './lib.js?v=37';
-import { loadAds, mountAds, maybeInterstitial } from './ads.js?v=37';
-import { renderHome, renderSearch, renderChannel, renderWatch, renderTop, renderShorts, videoCard, emptyState, loadOgIndex } from './views-feed.js?v=37';
-import { mountAssistant } from './ai.js?v=37';
+} from './lib.js?v=38';
+import { loadAds, mountAds, maybeInterstitial } from './ads.js?v=38';
+import { renderHome, renderSearch, renderChannel, renderWatch, renderTop, renderShorts, videoCard, emptyState, loadOgIndex } from './views-feed.js?v=38';
+import { mountAssistant } from './ai.js?v=38';
 import {
   renderUpload, renderStudio, renderLibrary, renderPlaylist, renderSettings, renderAdmin,
   renderNotifications, renderAbout, openAuth, signOut, unreadCount, notifText
-} from './views-account.js?v=37';
+} from './views-account.js?v=38';
 
 const view = document.getElementById('view');
 let cleanup = null;

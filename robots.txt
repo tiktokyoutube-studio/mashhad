@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://tiktokyoutube-studio.github.io/mashhad/sitemap.xml

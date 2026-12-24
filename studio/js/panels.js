@@ -1,17 +1,17 @@
 // ===== اللوحات: المكتبة (يسار) + الخصائص (يمين) =====
-import { S, bus, findClip, duration } from './state.js?v=24';
-import { FILTERS, EFFECTS, TRANSITIONS, STICKER_CATS, SHAPES, COLORS, TEXT_ANIMS, loadMusic, filterCSS } from './library.js?v=24';
-import { loadFontsList, previewFont, ensureFont } from './fonts.js?v=24';
+import { S, bus, findClip, duration } from './state.js?v=25';
+import { FILTERS, EFFECTS, TRANSITIONS, STICKER_CATS, SHAPES, COLORS, TEXT_ANIMS, loadMusic, filterCSS } from './library.js?v=25';
+import { loadFontsList, previewFont, ensureFont } from './fonts.js?v=25';
 import {
   addMediaClip, addTextClip, addStickerClip, addShapeClip, addMusicTrack, emitChange,
   setProp, applyFilterPreset, applyTransition, splitAt, duplicateClip, deleteClip, setTime, select, setAspect,
-} from './actions.js?v=24';
-import { deleteMedia, addFiles } from './media.js?v=24';
-import { renderAt } from './render.js?v=24';
-import { panelAI } from './ai.js?v=24';
-import { openTrackFx } from './fxui.js?v=24';
-import { buildFilters, FILTER_FAMILIES, paintFilterThumb } from './filters.js?v=24';
-import { esc, icon, fmtShort, toast, clamp, $ } from './util.js?v=24';
+} from './actions.js?v=25';
+import { deleteMedia, addFiles } from './media.js?v=25';
+import { renderAt } from './render.js?v=25';
+import { panelAI } from './ai.js?v=25';
+import { openTrackFx } from './fxui.js?v=25';
+import { buildFilters, FILTER_FAMILIES, paintFilterThumb } from './filters.js?v=25';
+import { esc, icon, fmtShort, toast, clamp, $ } from './util.js?v=25';
 
 const el = (id) => document.getElementById(id);
 
@@ -317,7 +317,9 @@ function drawFilterGrid() {
   });
   const scroll = el('fxscroll'), space = el('fxspace');
   if (!scroll) return;
-  const COLS = 3, CELL = 92, GAP = 7, ROWH = CELL + GAP;
+  const GAP = 7, COLS = Math.max(2, Math.min(4, Math.floor((scroll.clientWidth + GAP) / 100) || 3));
+  const CELL = Math.floor((scroll.clientWidth - GAP * (COLS - 1)) / COLS);
+  const ROWH = CELL + GAP;
   const rows = Math.ceil(items.length / COLS);
   space.style.height = rows * ROWH + 'px';
   space.innerHTML = '';
@@ -352,6 +354,10 @@ function drawFilterGrid() {
     }
   }
   scroll.onscroll = paint;
+  if (!scroll._rs) {
+    scroll._rs = true;
+    window.addEventListener('resize', function () { lastStart = -1; drawFilterGrid(); });
+  }
   paint();
 }
 

@@ -3,9 +3,10 @@ import {
   supabase, state, esc, icon, fmtDur, fmtNum, fmtViews, timeAgo, fmtDate, avatarHtml, thumbUrl,
   publicUrl, videoUrl, hydrateChannels, toast, openModal, confirmDialog, dropdownMenu, copyText, MAX_UPLOAD_BYTES,
   isYoutube, ytEmbedUrl, isArchive, archiveEmbedUrl, archiveStreamUrl
-} from './lib.js?v=21';
-import { loadPool, rankDocs, moderateComment, invalidatePool } from './ai.js?v=21';
-import { createPlayer } from './player.js?v=21';
+} from './lib.js?v=22';
+import { loadPool, rankDocs, moderateComment, invalidatePool } from './ai.js?v=22';
+import { offlineDownload, offlineUrlFor, offlineGet, offlineSource, offlineBlockedReason, fmtBytes as offFmtBytes } from './offline.js?v=22';
+import { createPlayer } from './player.js?v=22';
 
 export const CATEGORIES = [
   { id: 'all', label: 'الكل', icon: 'sparkles' },
@@ -505,7 +506,8 @@ export async function renderWatch(root, params) {
           </div>
           <button class="pill" id="shareBtn">${icon('share')} مشاركة</button>
           <button class="pill ${inWatchLater ? 'on' : ''}" id="saveBtn">${icon('save')} حفظ</button>
-          ${video.allow_downloads !== false && !isYoutube(video) && !isArchive(video) ? `<button class="pill" id="dlBtn">${icon('download')} تحميل</button>` : ''}
+          ${!isYoutube(video) && offlineSource(video) ? `<button class="pill" id="offDlBtn">${icon('download')} <span>تنزيل للمشاهدة أوفلاين</span></button>`
+            : isYoutube(video) ? `<button class="pill" id="offDlBtn" disabled title="الفيديوهات المتضمنة من يوتيوب مش بتتقدر تتنزّل أوفلاين">${icon('download')} <span>تنزيل مش متاح</span></button>` : ''}
           ${state.me?.is_admin ? `<button class="pill" id="hideBtn">${icon('lock')} ${video.hidden ? 'إظهار' : 'إخفاء'}</button>` : ''}
           <button class="pill" id="moreBtn">${icon('more')}</button>
         </div>
@@ -535,9 +537,17 @@ export async function renderWatch(root, params) {
   const desc = root.querySelector('#descBox');
   desc.onclick = () => { desc.classList.toggle('collapsed'); desc.querySelector('.more').textContent = desc.classList.contains('collapsed') ? 'عرض المزيد' : 'عرض أقل'; };
 
-  // player (uploaded file, official YouTube embed, or archive.org player)
+  // player (offline copy → uploaded file, official YouTube embed, or archive.org player)
   let player = null;
-  if (isArchive(video)) {
+  const offUrl = await offlineUrlFor(video.id).catch(() => null);
+  if (offUrl) {
+    root.querySelector('#playerMount').innerHTML = `<div class="player-wrap" style="aspect-ratio:16/9">
+      <video id="arcVideo" src="${esc(offUrl)}" controls playsinline preload="metadata" style="width:100%;height:100%;background:#000"></video>
+      <span class="off-chip">منزّل • بيشتغل أوفلاين</span>
+    </div>`;
+    const v = root.querySelector('#arcVideo');
+    v.addEventListener('playing', () => { supabase.rpc('record_view', { p_video: video.id, p_session: state.sessionId, p_source: 'watch' }).then(() => {}); }, { once: true });
+  } else if (isArchive(video)) {
     const poster = thumbUrl(video);
     const src = archiveStreamUrl(video);
     const details = esc(video.source_url || ('https://archive.org/details/' + video.archive_id));
@@ -594,7 +604,7 @@ export async function renderWatch(root, params) {
     </div>`;
     supabase.rpc('record_view', { p_video: video.id, p_session: state.sessionId, p_source: 'watch' }).then(() => {});
   }
-  if (!isYoutube(video) && !isArchive(video)) player = createPlayer(root.querySelector('#playerMount'), {
+  if (!offUrl && !isYoutube(video) && !isArchive(video)) player = createPlayer(root.querySelector('#playerMount'), {
     video, autoplay: state.me ? (state.me.playback?.autoplay !== false) : true, source: 'watch',
     startAt: 0, showTitle: true,
     onEnded: () => { if (state.me?.playback?.autoplay !== false) { const next = root.querySelector('#relatedBox a.side-card'); if (next) location.hash = next.getAttribute('href'); } }
@@ -641,6 +651,29 @@ export async function renderWatch(root, params) {
     root.querySelector('#saveBtn').classList.add('on');
   };
   root.querySelector('#dlBtn')?.addEventListener('click', () => openDownloadSheet(video));
+  const offBtn = root.querySelector('#offDlBtn');
+  if (offBtn && !offBtn.disabled) {
+    const label = offBtn.querySelector('span');
+    offBtn.onclick = async () => {
+      if (offBtn.dataset.busy) return;
+      offBtn.dataset.busy = '1'; offBtn.disabled = true;
+      const original = label.textContent;
+      try {
+        const { size } = await offlineDownload(video, (got, total) => {
+          label.textContent = total
+            ? `بيتنزّل ${Math.min(100, Math.round(got / total * 100))}% • ${offFmtBytes(got)}`
+            : `بيتنزّل ${offFmtBytes(got)}`;
+        });
+        label.textContent = `اتنزّل • ${offFmtBytes(size)}`;
+        toast('الفيديو بقى متاح أوفلاين — تلاقيه في مكتبتك ← المنزّل', 'ok');
+        location.reload();
+      } catch (e) {
+        label.textContent = original;
+        toast(e.message || 'التنزيل فشل', 'err');
+      } finally { delete offBtn.dataset.busy; offBtn.disabled = false; }
+    };
+  }
+
   const hideBtn = root.querySelector('#hideBtn');
   if (hideBtn) hideBtn.onclick = async () => {
     await toggleHidden(video);
@@ -808,7 +841,7 @@ export async function renderShorts(root, params) {
               <button class="sa ${v.liked ? 'liked' : ''}" data-like="${v.id}"><span class="sa-btn">${icon('like')}</span><span data-likecount="${v.id}">${fmtNum(v.likes)}</span></button>
               <button class="sa" data-comment="${v.id}"><span class="sa-btn">${icon('comment')}</span><span>${v.comments_count || 0}</span></button>
               <button class="sa" data-share="${v.id}"><span class="sa-btn">${icon('share')}</span><span>مشاركة</span></button>
-              ${v.allow_downloads !== false ? `<button class="sa" data-dl="${v.id}"><span class="sa-btn">${icon('download')}</span><span>تحميل</span></button>` : ''}
+              <button class="sa" data-offdl="${v.id}"><span class="sa-btn">${icon('download')}</span><span>تنزيل</span></button>
               <a class="sa" href="#/watch/${v.id}"><span class="sa-btn">${icon('film')}</span><span>الفيديو</span></a>
             </div>
           </div>
@@ -862,9 +895,20 @@ export async function renderShorts(root, params) {
     const { data: fresh } = await supabase.from('videos').select('likes').eq('id', vid).maybeSingle();
     root.querySelector(`[data-likecount="${vid}"]`).textContent = fmtNum(fresh?.likes || 0);
   });
-  root.querySelectorAll('[data-dl]').forEach(b => b.onclick = () => {
-    const row = rows.find(r => r.id === b.dataset.dl);
-    if (row) openDownloadSheet(row);
+  root.querySelectorAll('[data-offdl]').forEach(b => b.onclick = async () => {
+    const row = rows.find(r => r.id === b.dataset.offdl);
+    if (!row) return;
+    const lab = b.querySelector('span:last-child');
+    if (!offlineSource(row)) { toast(offlineBlockedReason(row), 'err'); return; }
+    b.disabled = true;
+    try {
+      const { size } = await offlineDownload(row, (got, total) => {
+        lab.textContent = total ? `${Math.round(got / total * 100)}%` : offFmtBytes(got);
+      });
+      lab.textContent = 'اتنزّل';
+      toast(`اتنزّل أوفلاين • ${offFmtBytes(size)}`, 'ok');
+    } catch (e) { toast(e.message || 'التنزيل فشل', 'err'); lab.textContent = 'تنزيل'; }
+    b.disabled = false;
   });
   root.querySelectorAll('[data-comment]').forEach(b => b.onclick = () => openShortsComments(b.dataset.comment));
   root.querySelectorAll('[data-share]').forEach(b => b.onclick = async () => {

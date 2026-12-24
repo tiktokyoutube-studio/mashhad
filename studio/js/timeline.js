@@ -1,9 +1,9 @@
 // ===== التايم لاين =====
-import { S, bus, duration, findClip } from './state.js?v=31';
-import { setTime, select, emitChange, freeStart, addTrack, removeTrack, splitAt, duplicateClip, deleteClip } from './actions.js?v=31';
-import { drawPeaks } from './media.js?v=31';
-import { fmtShort, clamp, esc, icon } from './util.js?v=31';
-import { openTrackFx } from './fxui.js?v=31';
+import { S, bus, duration, findClip } from './state.js?v=32';
+import { setTime, select, emitChange, freeStart, addTrack, removeTrack, splitAt, duplicateClip, deleteClip } from './actions.js?v=32';
+import { drawPeaks } from './media.js?v=32';
+import { fmtShort, clamp, esc, icon } from './util.js?v=32';
+import { openTrackFx } from './fxui.js?v=32';
 
 const TH = { video: 58, text: 44, audio: 46 };
 const el = (id) => document.getElementById(id);

@@ -132,6 +132,12 @@ export function mountAds(root = document) {
     const zone = cfg.placements[name].zone.trim();
     const wide = name !== 'watch_side';
     injectScript(el, cfg, zone, wide ? { width: 728, height: 90 } : { width: 300, height: 250 });
+    // لو الشبكة مرجّعتش إعلان في ٦ ثواني، المكان بيتشال خالص (مفيش فراغ)
+    setTimeout(() => {
+      const holder = el.querySelector('.ad-holder');
+      const filled = holder && holder.querySelector('iframe, img, ins, video, div[id], canvas');
+      if (!filled) el.remove();
+    }, 6000);
   });
 }
 

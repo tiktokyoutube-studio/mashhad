@@ -602,3 +602,13 @@ input[type=range]::-webkit-slider-thumb{width:12px;height:12px;background:#fff;b
 .media-grid{gap:9px}
 .mitem .mname{font-size:10.5px;color:#9aa0b0;padding:6px 7px}
 .props .prop-group:last-child{margin-bottom:0}
+
+/* v2.2: صندوق الرفع */
+.panel-body .drop{flex-direction:column;text-align:center;gap:6px;padding:16px 12px}
+.panel-body .drop svg{width:24px;height:24px;margin:0 auto}
+.panel-body .drop span{max-width:230px;margin:0 auto;line-height:1.6}
+.panel-body .drop + .btn.primary,.panel-body div > .drop + .btn.primary{
+  margin-top:10px;background:rgba(255,255,255,.06);box-shadow:none;
+  border:1px solid rgba(255,255,255,.09);color:#e8e9f1;
+}
+.panel-body div > .drop + .btn.primary:hover{background:rgba(124,92,255,.18);border-color:rgba(124,92,255,.45)}

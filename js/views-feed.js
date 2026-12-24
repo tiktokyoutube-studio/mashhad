@@ -3,12 +3,12 @@ import {
   supabase, state, esc, icon, fmtDur, fmtNum, fmtViews, timeAgo, fmtDate, avatarHtml, thumbUrl,
   publicUrl, videoUrl, hydrateChannels, toast, openModal, confirmDialog, dropdownMenu, copyText, MAX_UPLOAD_BYTES,
   isYoutube, ytEmbedUrl, isArchive, archiveEmbedUrl, archiveStreamUrl, isAudio
-} from './lib.js?v=34';
-import { loadPool, rankDocs, moderateComment, invalidatePool } from './ai.js?v=34';
-import { offlineDownload, offlineUrlFor, offlineGet, offlineSource, offlineBlockedReason, fmtBytes as offFmtBytes } from './offline.js?v=34';
-import { adSlot } from './ads.js?v=34';
-import { openShareSheet, referralSource } from './lib.js?v=34';
-import { createPlayer } from './player.js?v=34';
+} from './lib.js?v=35';
+import { loadPool, rankDocs, moderateComment, invalidatePool } from './ai.js?v=35';
+import { offlineDownload, offlineUrlFor, offlineGet, offlineSource, offlineBlockedReason, fmtBytes as offFmtBytes } from './offline.js?v=35';
+import { adSlot } from './ads.js?v=35';
+import { openShareSheet, referralSource } from './lib.js?v=35';
+import { createPlayer } from './player.js?v=35';
 
 export const CATEGORIES = [
   { id: 'all', label: 'الكل', icon: 'sparkles' },
@@ -24,7 +24,8 @@ export const CATEGORIES = [
   { id: 'music_lib', label: 'موسيقى', icon: 'music' },
   { id: 'fresh', label: 'جديد', icon: 'bolt' },
   { id: 'egyptian', label: 'مصري', icon: 'flag' },
-  { id: 'opensource', label: 'أرشيف', icon: 'globe' }
+  { id: 'opensource', label: 'أرشيف', icon: 'globe' },
+  { id: 'redsea', label: 'أرشيف البحر الأحمر', icon: 'globe' }
 ];
 
 // ---------- share url ----------
@@ -47,7 +48,7 @@ export function videoShareUrl(v) {
 }
 
 // ---------- ads ----------
-import { currentCfg as adsCfg } from './ads.js?v=34';
+import { currentCfg as adsCfg } from './ads.js?v=35';
 
 // ---------- cards ----------
 function licShort(lic) {
@@ -252,6 +253,12 @@ export async function renderHome(root) {
           .order('views', { ascending: false }).limit(6);
         rows = rows.concat((arch || []).map(r => ({ ...r, channel: r.profiles })));
       }
+    } else if (chip === 'redsea') {
+      const { data } = await supabase.from('videos')
+        .select('*, profiles!videos_owner_fkey(id,username,display_name,avatar_url)')
+        .eq('visibility', 'public').eq('is_short', false).contains('tags', ['أرشيف البحر الأحمر'])
+        .order('published_at', { ascending: false }).range(offset, offset + 11);
+      rows = (data || []).map(r => ({ ...r, channel: r.profiles }));
     } else if (chip === 'music_lib') {
       const { data } = await supabase.from('videos')
         .select('*, profiles!videos_owner_fkey(id,username,display_name,avatar_url)')
@@ -588,9 +595,9 @@ export async function renderWatch(root, params) {
           <div class="tiny muted" style="margin-top:6px;line-height:1.9">
             الرخصة المعلنة: ${esc(video.license || 'غير مذكورة')}${video.license_url ? ` (<a href="${esc(video.license_url)}" target="_blank" rel="noopener" style="color:var(--brand-2)">نص الرخصة</a>)` : ''}<br>
             المؤلف/الرافع: ${esc(video.author || 'غير مذكور')}<br>
-            ${video.source_url ? `<a href="${esc(video.source_url)}" target="_blank" rel="noopener" style="color:var(--brand-2)">صفحة العنصر على أرشيف الإنترنت</a>` : ''}
+            ${video.source_url ? `<a href="${esc(video.source_url)}" target="_blank" rel="noopener" style="color:var(--brand-2)">${video.source === 'commons' ? 'صفحة الملف على ويكيميديا كومنز' : 'صفحة العنصر على أرشيف الإنترنت'}</a>` : ''}
           </div>
-          <div class="tiny muted" style="margin-top:8px;opacity:.8">الحقوق معلنة من الرافع على أرشيف الإنترنت، وأرشيف الإنترنت نفسه مش بيضمن حالة الحقوق لكل عنصر. راجع صفحة المصدر قبل أي استخدام تجاري.</div>
+          <div class="tiny muted" style="margin-top:8px;opacity:.8">${video.source === 'commons' ? 'الرخصة والمؤلف مأخوذين من صفحة الملف على ويكيميديا كومنز. راجع صفحة المصدر قبل أي استخدام تجاري.' : 'الحقوق معلنة من الرافع على أرشيف الإنترنت، وأرشيف الإنترنت نفسه مش بيضمن حالة الحقوق لكل عنصر. راجع صفحة المصدر قبل أي استخدام تجاري.'}</div>
         </div>` : ''}
         ${(video.tags || []).length ? `<div class="desc-tags">${video.tags.map(t => `<a href="#/search?q=${encodeURIComponent(t)}">#${esc(t)}</a>`).join('')}</div>` : ''}
         <div class="more">عرض المزيد</div>

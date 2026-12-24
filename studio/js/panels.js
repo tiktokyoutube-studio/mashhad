@@ -1,16 +1,16 @@
 // ===== اللوحات: المكتبة (يسار) + الخصائص (يمين) =====
-import { S, bus, findClip, duration } from './state.js?v=15';
-import { FILTERS, EFFECTS, TRANSITIONS, STICKER_CATS, SHAPES, COLORS, TEXT_ANIMS, loadMusic, filterCSS } from './library.js?v=15';
-import { loadFontsList, previewFont, ensureFont } from './fonts.js?v=15';
+import { S, bus, findClip, duration } from './state.js?v=16';
+import { FILTERS, EFFECTS, TRANSITIONS, STICKER_CATS, SHAPES, COLORS, TEXT_ANIMS, loadMusic, filterCSS } from './library.js?v=16';
+import { loadFontsList, previewFont, ensureFont } from './fonts.js?v=16';
 import {
   addMediaClip, addTextClip, addStickerClip, addShapeClip, addMusicTrack, emitChange,
   setProp, applyFilterPreset, applyTransition, splitAt, duplicateClip, deleteClip, setTime, select, setAspect,
-} from './actions.js?v=15';
-import { deleteMedia, addFiles } from './media.js?v=15';
-import { renderAt } from './render.js?v=15';
-import { panelAI } from './ai.js?v=15';
-import { openTrackFx } from './fxui.js?v=15';
-import { esc, icon, fmtShort, toast, clamp, $ } from './util.js?v=15';
+} from './actions.js?v=16';
+import { deleteMedia, addFiles } from './media.js?v=16';
+import { renderAt } from './render.js?v=16';
+import { panelAI } from './ai.js?v=16';
+import { openTrackFx } from './fxui.js?v=16';
+import { esc, icon, fmtShort, toast, clamp, $ } from './util.js?v=16';
 
 const el = (id) => document.getElementById(id);
 

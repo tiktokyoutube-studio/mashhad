@@ -1,17 +1,17 @@
 // ===== اللوحات: المكتبة (يسار) + الخصائص (يمين) =====
-import { S, bus, findClip, duration } from './state.js?v=25';
-import { FILTERS, EFFECTS, TRANSITIONS, STICKER_CATS, SHAPES, COLORS, TEXT_ANIMS, loadMusic, filterCSS } from './library.js?v=25';
-import { loadFontsList, previewFont, ensureFont } from './fonts.js?v=25';
+import { S, bus, findClip, duration } from './state.js?v=26';
+import { FILTERS, EFFECTS, TRANSITIONS, STICKER_CATS, SHAPES, COLORS, TEXT_ANIMS, loadMusic, filterCSS } from './library.js?v=26';
+import { loadFontsList, previewFont, ensureFont } from './fonts.js?v=26';
 import {
   addMediaClip, addTextClip, addStickerClip, addShapeClip, addMusicTrack, emitChange,
   setProp, applyFilterPreset, applyTransition, splitAt, duplicateClip, deleteClip, setTime, select, setAspect,
-} from './actions.js?v=25';
-import { deleteMedia, addFiles } from './media.js?v=25';
-import { renderAt } from './render.js?v=25';
-import { panelAI } from './ai.js?v=25';
-import { openTrackFx } from './fxui.js?v=25';
-import { buildFilters, FILTER_FAMILIES, paintFilterThumb } from './filters.js?v=25';
-import { esc, icon, fmtShort, toast, clamp, $ } from './util.js?v=25';
+} from './actions.js?v=26';
+import { deleteMedia, addFiles } from './media.js?v=26';
+import { renderAt } from './render.js?v=26';
+import { panelAI } from './ai.js?v=26';
+import { openTrackFx } from './fxui.js?v=26';
+import { buildFilters, FILTER_FAMILIES, paintFilterThumb } from './filters.js?v=26';
+import { esc, icon, fmtShort, toast, clamp, $ } from './util.js?v=26';
 
 const el = (id) => document.getElementById(id);
 
@@ -317,30 +317,34 @@ function drawFilterGrid() {
   });
   const scroll = el('fxscroll'), space = el('fxspace');
   if (!scroll) return;
-  const GAP = 7, COLS = Math.max(2, Math.min(4, Math.floor((scroll.clientWidth + GAP) / 100) || 3));
-  const CELL = Math.floor((scroll.clientWidth - GAP * (COLS - 1)) / COLS);
-  const ROWH = CELL + GAP;
-  const rows = Math.ceil(items.length / COLS);
-  space.style.height = rows * ROWH + 'px';
-  space.innerHTML = '';
-  let lastStart = -1;
+  let lastStart = -1, lastW = -1;
+
+  function metrics() {
+    const w = scroll.clientWidth || 260, GAP = 7;
+    const COLS = Math.max(2, Math.min(4, Math.floor((w + GAP) / 104) || 2));
+    const CELL = Math.max(64, Math.floor((w - GAP * (COLS - 1)) / COLS));
+    return { COLS: COLS, CELL: CELL, ROWH: CELL + GAP };
+  }
+
   function paint() {
-    const top = scroll.scrollTop, h = scroll.clientHeight;
-    const startRow = Math.max(0, Math.floor(top / ROWH) - 1);
-    const endRow = Math.min(rows, Math.ceil((top + h) / ROWH) + 1);
+    const m = metrics();
+    const rows = Math.ceil(items.length / m.COLS);
+    if (m.CELL !== lastW) { space.style.height = rows * m.ROWH + 'px'; lastW = m.CELL; lastStart = -1; }
+    const startRow = Math.max(0, Math.floor(scroll.scrollTop / m.ROWH) - 1);
+    const endRow = Math.min(rows, Math.ceil((scroll.scrollTop + scroll.clientHeight) / m.ROWH) + 1);
     if (startRow === lastStart) return;
     lastStart = startRow;
     space.innerHTML = '';
     for (let r = startRow; r < endRow; r++) {
-      for (let c = 0; c < COLS; c++) {
-        const i = r * COLS + c;
+      for (let c = 0; c < m.COLS; c++) {
+        const i = r * m.COLS + c;
         if (i >= items.length) break;
         const f = items[i];
         const t = document.createElement('button');
         t.className = 'tile fx-tile';
-        t.style.cssText = 'position:absolute;width:' + CELL + 'px;height:' + CELL + 'px;left:' + (c * (CELL + GAP)) + 'px;top:' + (r * ROWH) + 'px';
+        t.style.cssText = 'position:absolute;width:' + m.CELL + 'px;height:' + m.CELL + 'px;left:' + (c * (m.CELL + 7)) + 'px;top:' + (r * m.ROWH) + 'px';
         const cv = document.createElement('canvas');
-        cv.width = 72; cv.height = 72;
+        cv.width = 96; cv.height = 96;
         paintFilterThumb(cv, f.g);
         t.appendChild(cv);
         const lb = document.createElement('span');
@@ -354,10 +358,7 @@ function drawFilterGrid() {
     }
   }
   scroll.onscroll = paint;
-  if (!scroll._rs) {
-    scroll._rs = true;
-    window.addEventListener('resize', function () { lastStart = -1; drawFilterGrid(); });
-  }
+  if (!scroll._rs) { scroll._rs = true; window.addEventListener('resize', function () { lastStart = -1; paint(); }); }
   paint();
 }
 

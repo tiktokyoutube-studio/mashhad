@@ -1,9 +1,9 @@
 // ===== رندر على السيرفر (ffmpeg) مع رجوع تلقائي للتصدير المحلي =====
-import { S, duration } from './state.js?v=36';
-import { drawClip } from './render.js?v=36';
-import { mediaUrl } from './media.js?v=36';
-import { toast } from './util.js?v=36';
-import { gradeToCube } from './filters.js?v=36';
+import { S, duration } from './state.js?v=37';
+import { drawClip } from './render.js?v=37';
+import { mediaUrl } from './media.js?v=37';
+import { toast } from './util.js?v=37';
+import { gradeToCube } from './filters.js?v=37';
 
 const LS_KEY = 'mashhad_render_url';
 export function serverURL() {
@@ -113,11 +113,10 @@ export async function renderOnServer({ onProgress = () => {}, onStage = () => {}
     method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ manifest, token }),
   });
-  if (jr.status === 429) {
+  if (!jr.ok) {
     const e = await jr.json().catch(() => ({}));
-    throw new Error(e.message || 'وصلت للحد الأقصى من مهام الرندر. جرّب بعد شوية.');
+    throw new Error(e.message || (jr.status === 429 ? 'وصلت للحد الأقصى من مهام الرندر. جرّب بعد شوية.' : 'فشل إنشاء المهمة'));
   }
-  if (!jr.ok) throw new Error('فشل إنشاء المهمة');
   const { id } = await jr.json();
   const H = { 'x-job-token': token };
 

@@ -1,9 +1,9 @@
 // ===== عمليات التحرير =====
-import { S, bus, mkClip, mkTrack, duration, findClip, pushHistory, undo, redo, ASPECTS, clipAt } from './state.js?v=36';
-import { db } from './db.js?v=36';
-import { addFiles, getMedia } from './media.js?v=36';
-import { dropClipEls } from './render.js?v=36';
-import { toast, uid, clamp, debounce } from './util.js?v=36';
+import { S, bus, mkClip, mkTrack, duration, findClip, pushHistory, undo, redo, ASPECTS, clipAt } from './state.js?v=37';
+import { db } from './db.js?v=37';
+import { addFiles, getMedia } from './media.js?v=37';
+import { dropClipEls } from './render.js?v=37';
+import { toast, uid, clamp, debounce } from './util.js?v=37';
 
 export function emitChange(history = true) {
   if (history) pushHistory();

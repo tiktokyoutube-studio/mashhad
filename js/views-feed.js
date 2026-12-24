@@ -3,12 +3,12 @@ import {
   supabase, state, esc, icon, fmtDur, fmtNum, fmtViews, timeAgo, fmtDate, avatarHtml, thumbUrl,
   publicUrl, videoUrl, hydrateChannels, toast, openModal, confirmDialog, dropdownMenu, copyText, MAX_UPLOAD_BYTES,
   isYoutube, ytEmbedUrl, isArchive, archiveEmbedUrl, archiveStreamUrl, isAudio
-} from './lib.js?v=31';
-import { loadPool, rankDocs, moderateComment, invalidatePool } from './ai.js?v=31';
-import { offlineDownload, offlineUrlFor, offlineGet, offlineSource, offlineBlockedReason, fmtBytes as offFmtBytes } from './offline.js?v=31';
-import { adSlot } from './ads.js?v=31';
-import { openShareSheet, referralSource } from './lib.js?v=31';
-import { createPlayer } from './player.js?v=31';
+} from './lib.js?v=32';
+import { loadPool, rankDocs, moderateComment, invalidatePool } from './ai.js?v=32';
+import { offlineDownload, offlineUrlFor, offlineGet, offlineSource, offlineBlockedReason, fmtBytes as offFmtBytes } from './offline.js?v=32';
+import { adSlot } from './ads.js?v=32';
+import { openShareSheet, referralSource } from './lib.js?v=32';
+import { createPlayer } from './player.js?v=32';
 
 export const CATEGORIES = [
   { id: 'all', label: 'الكل', icon: 'sparkles' },
@@ -47,7 +47,7 @@ export function videoShareUrl(v) {
 }
 
 // ---------- ads ----------
-import { currentCfg as adsCfg } from './ads.js?v=31';
+import { currentCfg as adsCfg } from './ads.js?v=32';
 
 // ---------- cards ----------
 function licShort(lic) {
@@ -698,7 +698,7 @@ export async function renderWatch(root, params) {
     </div>`;
     supabase.rpc('record_view', { p_video: video.id, p_session: state.sessionId, p_source: 'watch' }).then(() => {});
   }
-  if (!offUrl && !isYoutube(video) && !isArchive(video)) player = createPlayer(root.querySelector('#playerMount'), {
+  if (!offUrl && !isYoutube(video) && !isArchive(video) && video.source !== 'commons' && !isAudio(video)) player = createPlayer(root.querySelector('#playerMount'), {
     video, autoplay: state.me ? (state.me.playback?.autoplay !== false) : true, source: 'watch',
     startAt: 0, showTitle: true,
     onEnded: () => { if (state.me?.playback?.autoplay !== false) { const next = root.querySelector('#relatedBox a.side-card'); if (next) location.hash = next.getAttribute('href'); } }

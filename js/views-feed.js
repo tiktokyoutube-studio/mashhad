@@ -3,12 +3,12 @@ import {
   supabase, state, esc, icon, fmtDur, fmtNum, fmtViews, timeAgo, fmtDate, avatarHtml, thumbUrl,
   publicUrl, videoUrl, hydrateChannels, toast, openModal, confirmDialog, dropdownMenu, copyText, MAX_UPLOAD_BYTES,
   isYoutube, ytEmbedUrl, isArchive, archiveEmbedUrl, archiveStreamUrl, isAudio
-} from './lib.js?v=32';
-import { loadPool, rankDocs, moderateComment, invalidatePool } from './ai.js?v=32';
-import { offlineDownload, offlineUrlFor, offlineGet, offlineSource, offlineBlockedReason, fmtBytes as offFmtBytes } from './offline.js?v=32';
-import { adSlot } from './ads.js?v=32';
-import { openShareSheet, referralSource } from './lib.js?v=32';
-import { createPlayer } from './player.js?v=32';
+} from './lib.js?v=33';
+import { loadPool, rankDocs, moderateComment, invalidatePool } from './ai.js?v=33';
+import { offlineDownload, offlineUrlFor, offlineGet, offlineSource, offlineBlockedReason, fmtBytes as offFmtBytes } from './offline.js?v=33';
+import { adSlot } from './ads.js?v=33';
+import { openShareSheet, referralSource } from './lib.js?v=33';
+import { createPlayer } from './player.js?v=33';
 
 export const CATEGORIES = [
   { id: 'all', label: 'الكل', icon: 'sparkles' },
@@ -47,7 +47,7 @@ export function videoShareUrl(v) {
 }
 
 // ---------- ads ----------
-import { currentCfg as adsCfg } from './ads.js?v=32';
+import { currentCfg as adsCfg } from './ads.js?v=33';
 
 // ---------- cards ----------
 function licShort(lic) {
@@ -452,7 +452,7 @@ export async function renderChannel(root, params) {
 
   const isShorts = tab === 'shorts';
   const { data: vids } = await supabase.from('videos').select('*')
-    .eq('owner', ch.id).eq('visibility', 'public').eq('is_short', isShorts)
+    .eq('owner', ch.id).eq('visibility', 'public').eq('is_short', isShorts).eq('hidden', false)
     .order('published_at', { ascending: false }).limit(60);
   let rows = await hydrateChannels(vids || []);
   rows.forEach(r => { r.channel = ch; });
@@ -912,7 +912,7 @@ async function renderComments(mount, video, isOwner) {
 export async function renderShorts(root, params) {
   const startId = params.get('id');
   const { data } = await supabase.from('videos').select('*, profiles!videos_owner_fkey(id,username,display_name,avatar_url)')
-    .eq('visibility', 'public').eq('is_short', true).eq('source', 'upload').order('published_at', { ascending: false }).limit(30);
+    .eq('visibility', 'public').eq('is_short', true).eq('source', 'upload').eq('hidden', false).order('published_at', { ascending: false }).limit(30);
   let rows = data || [];
   if (!rows.length) {
     root.innerHTML = emptyState('مفيش شورتس لسه', 'ارفع فيديو رأسي أقل من دقيقة وهيظهر هنا', 'رفع شورت', '#/upload', 'bolt');

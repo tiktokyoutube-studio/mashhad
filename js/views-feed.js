@@ -3,10 +3,10 @@ import {
   supabase, state, esc, icon, fmtDur, fmtNum, fmtViews, timeAgo, fmtDate, avatarHtml, thumbUrl,
   publicUrl, videoUrl, hydrateChannels, toast, openModal, confirmDialog, dropdownMenu, copyText, MAX_UPLOAD_BYTES,
   isYoutube, ytEmbedUrl, isArchive, archiveEmbedUrl, archiveStreamUrl
-} from './lib.js?v=22';
-import { loadPool, rankDocs, moderateComment, invalidatePool } from './ai.js?v=22';
-import { offlineDownload, offlineUrlFor, offlineGet, offlineSource, offlineBlockedReason, fmtBytes as offFmtBytes } from './offline.js?v=22';
-import { createPlayer } from './player.js?v=22';
+} from './lib.js?v=23';
+import { loadPool, rankDocs, moderateComment, invalidatePool } from './ai.js?v=23';
+import { offlineDownload, offlineUrlFor, offlineGet, offlineSource, offlineBlockedReason, fmtBytes as offFmtBytes } from './offline.js?v=23';
+import { createPlayer } from './player.js?v=23';
 
 export const CATEGORIES = [
   { id: 'all', label: 'الكل', icon: 'sparkles' },
@@ -666,11 +666,22 @@ export async function renderWatch(root, params) {
         });
         label.textContent = `اتنزّل • ${offFmtBytes(size)}`;
         toast('الفيديو بقى متاح أوفلاين — تلاقيه في مكتبتك ← المنزّل', 'ok');
-        location.reload();
+        const pv = root.querySelector('#playerMount video');
+        if (pv) {
+          const bUrl = await offlineUrlFor(video.id);
+          if (bUrl) { pv.src = bUrl; pv.load(); }
+          if (!root.querySelector('.off-chip')) {
+            const chip = document.createElement('span');
+            chip.className = 'off-chip'; chip.textContent = 'منزّل • بيشتغل أوفلاين';
+            root.querySelector('#playerMount .player-wrap')?.appendChild(chip);
+          }
+        }
       } catch (e) {
-        label.textContent = original;
-        toast(e.message || 'التنزيل فشل', 'err');
-      } finally { delete offBtn.dataset.busy; offBtn.disabled = false; }
+        label.textContent = 'التنزيل أوفلاين مش متاح';
+        offBtn.disabled = true;
+        offBtn.title = 'المصدر مش بيسمح بالتنزيل من المتصفح — المشاهدة أونلاين شغالة عادي';
+        toast('المصدر مش بيسمح بالتنزيل أوفلاين للفيديو ده — المشاهدة أونلاين شغالة عادي', 'err');
+      } finally { delete offBtn.dataset.busy; }
     };
   }
 

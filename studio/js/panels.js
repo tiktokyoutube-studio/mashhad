@@ -1,17 +1,17 @@
 // ===== اللوحات: المكتبة (يسار) + الخصائص (يمين) =====
-import { S, bus, findClip, duration } from './state.js?v=34';
-import { FILTERS, EFFECTS, TRANSITIONS, STICKER_CATS, SHAPES, COLORS, TEXT_ANIMS, loadMusic, filterCSS } from './library.js?v=34';
-import { loadFontsList, previewFont, ensureFont } from './fonts.js?v=34';
+import { S, bus, findClip, duration } from './state.js?v=35';
+import { FILTERS, EFFECTS, TRANSITIONS, STICKER_CATS, SHAPES, COLORS, TEXT_ANIMS, loadMusic, filterCSS } from './library.js?v=35';
+import { loadFontsList, previewFont, ensureFont } from './fonts.js?v=35';
 import {
   addMediaClip, addTextClip, addStickerClip, addShapeClip, addMusicTrack, emitChange,
   setProp, applyFilterPreset, applyTransition, splitAt, duplicateClip, deleteClip, setTime, select, setAspect,
-} from './actions.js?v=34';
-import { deleteMedia, addFiles } from './media.js?v=34';
-import { renderAt } from './render.js?v=34';
-import { panelAI } from './ai.js?v=34';
-import { openTrackFx } from './fxui.js?v=34';
-import { buildFilters, FILTER_FAMILIES, paintFilterThumb } from './filters.js?v=34';
-import { esc, icon, fmtShort, toast, clamp, $ } from './util.js?v=34';
+} from './actions.js?v=35';
+import { deleteMedia, addFiles } from './media.js?v=35';
+import { renderAt } from './render.js?v=35';
+import { panelAI } from './ai.js?v=35';
+import { openTrackFx } from './fxui.js?v=35';
+import { buildFilters, FILTER_FAMILIES, paintFilterThumb } from './filters.js?v=35';
+import { esc, icon, fmtShort, toast, clamp, $ } from './util.js?v=35';
 
 const el = (id) => document.getElementById(id);
 

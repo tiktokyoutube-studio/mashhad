@@ -1,23 +1,23 @@
 // ===== نقطة التشغيل =====
-import { S, bus, newProject, duration, findClip, ASPECTS, undo, redo } from './state.js?v=34';
-import { db } from './db.js?v=34';
-import { fillIcons, icon, esc, toast, clamp, fmtShort, download } from './util.js?v=34';
-import { loadFontsList } from './fonts.js?v=34';
-import { addFiles, loadMediaFromDb, deleteMedia } from './media.js?v=34';
-import { renderAt, syncCanvasSize, activeAt } from './render.js?v=34';
-import { renderTimeline, initTimeline, positionPlayhead, pxPerSec } from './timeline.js?v=34';
-import { renderPanel, renderProps } from './panels.js?v=34';
+import { S, bus, newProject, duration, findClip, ASPECTS, undo, redo } from './state.js?v=35';
+import { db } from './db.js?v=35';
+import { fillIcons, icon, esc, toast, clamp, fmtShort, download } from './util.js?v=35';
+import { loadFontsList } from './fonts.js?v=35';
+import { addFiles, loadMediaFromDb, deleteMedia } from './media.js?v=35';
+import { renderAt, syncCanvasSize, activeAt } from './render.js?v=35';
+import { renderTimeline, initTimeline, positionPlayhead, pxPerSec } from './timeline.js?v=35';
+import { renderPanel, renderProps } from './panels.js?v=35';
 import {
   addMediaClip, addTextClip, splitAt, duplicateClip, deleteClip, select, setTime,
   addTrack, setAspect, emitChange, markDirty, autosave, addMusicTrack,
-} from './actions.js?v=34';
-import { play, stop, toggle, seek, setMasterVolume, setMuted, ensureAudio } from './playback.js?v=34';
-import { exportVideo, exportSupported, saveBlob } from './exporter.js?v=34';
-import { measureFx, normFx } from './audiofx.js?v=34';
-import { exportWithFallback, serverURL, setServerURL } from './serverrender.js?v=34';
-import { openTrackFx } from './fxui.js?v=34';
-import { refreshFx, chainFor, audio } from './playback.js?v=34';
-import { loadMusic } from './library.js?v=34';
+} from './actions.js?v=35';
+import { play, stop, toggle, seek, setMasterVolume, setMuted, ensureAudio } from './playback.js?v=35';
+import { exportVideo, exportSupported, saveBlob } from './exporter.js?v=35';
+import { measureFx, normFx } from './audiofx.js?v=35';
+import { exportWithFallback, serverURL, setServerURL } from './serverrender.js?v=35';
+import { openTrackFx } from './fxui.js?v=35';
+import { refreshFx, chainFor, audio } from './playback.js?v=35';
+import { loadMusic } from './library.js?v=35';
 
 const el = (id) => document.getElementById(id);
 
@@ -366,6 +366,7 @@ el('projInput')?.addEventListener('change', async (e) => {
 // ---------------- export ----------------
 function openExport() {
   const supported = exportSupported();
+  const hasSrv = !!serverURL();
   const card = modal(`<h3>تصدير الفيديو</h3>
     <div class="hint">المدة: ${fmtShort(duration())} · الدقة: ${S.proj.w}×${S.proj.h} · ${S.proj.fps} إطار/ثانية</div>
     <div class="fld mt12"><label>الجودة</label>
@@ -384,9 +385,11 @@ function openExport() {
     <div id="expProg" hidden><div class="prog"><i id="expBar"></i></div><div class="hint" id="expTxt">0%</div></div>
     <div id="expOut"></div>
     <div class="fld mt12"><label>سيرفر الرندر</label><input id="srvUrl" type="text" placeholder="https://onrender.com" value="${esc(serverURL())}"></div>
-    <div class="row mt12"><button class="btn primary" id="startExp" ${supported ? '' : 'disabled'}>${icon('download')} تصدير في المتصفح</button>
-    <button class="btn" id="startSrv">${icon('bolt')} رندر على السيرفر</button>
-    <button class="btn" data-close>إغلاق</button></div>`);
+    <div class="row mt12">
+      <button class="btn ${hasSrv ? 'primary' : ''}" id="startSrv">${icon('bolt')} رندر على السيرفر</button>
+      <button class="btn ${hasSrv ? '' : 'primary'}" id="startExp" ${supported ? '' : 'disabled'}>${icon('download')} تصدير في المتصفح${hasSrv ? ' (بدون رفع)' : ''}</button>
+      <button class="btn" data-close>إغلاق</button>
+    </div>`);
   wireServerExport(card);
   card.querySelector('#startExp').onclick = async (e) => {
     const btn = e.currentTarget;

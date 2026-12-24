@@ -1,14 +1,14 @@
 // ===== مشهد — app shell + router =====
 import {
   supabase, state, loadMe, applyTheme, icon, esc, avatarHtml, fmtNum, timeAgo, toast, hydrateIcons, openModal, dropdownMenu
-} from './lib.js?v=25';
-import { loadAds, mountAds, maybeInterstitial } from './ads.js?v=25';
-import { renderHome, renderSearch, renderChannel, renderWatch, renderShorts, videoCard, emptyState } from './views-feed.js?v=25';
-import { mountAssistant } from './ai.js?v=25';
+} from './lib.js?v=26';
+import { loadAds, mountAds, maybeInterstitial } from './ads.js?v=26';
+import { renderHome, renderSearch, renderChannel, renderWatch, renderTop, renderShorts, videoCard, emptyState } from './views-feed.js?v=26';
+import { mountAssistant } from './ai.js?v=26';
 import {
   renderUpload, renderStudio, renderLibrary, renderPlaylist, renderSettings, renderAdmin,
   renderNotifications, renderAbout, openAuth, signOut, unreadCount, notifText
-} from './views-account.js?v=25';
+} from './views-account.js?v=26';
 
 const view = document.getElementById('view');
 let cleanup = null;
@@ -28,7 +28,8 @@ function sideNavHtml() {
     <a class="side-item" href="#/library?tab=playlists" data-nav="playlists">${icon('playlist')}<span>قوائم التشغيل</span></a>
     <div class="side-sep"></div>
     <div class="side-title">استكشف</div>
-    <a class="side-item" href="#/search?q=" data-nav="explore">${icon('fire')}<span>الأكثر رواجًا</span></a>
+    <a class="side-item" href="#/top" data-nav="top">${icon('fire')}<span>الأكثر مشاهدة</span></a>
+    <a class="side-item" href="#/search?q=" data-nav="explore">${icon('search')}<span>استكشف</span></a>
     <a class="side-item" href="#/search?sort=date" data-nav="new">${icon('sparkles')}<span>جديد</span></a>
     ${me ? `<div class="side-sep"></div>
       <a class="side-item" href="#/studio" data-nav="studio">${icon('chart')}<span>استوديو المنشئ</span></a>
@@ -150,6 +151,8 @@ async function route() {
     } else if (head === 'watch') {
       document.body.classList.add('wide');
       cleanup = await renderWatch(view, new URLSearchParams(`id=${seg[1] || ''}`));
+    } else if (head === 'top') {
+      cleanup = await renderTop(view);
     } else if (head === 'shorts') {
       document.body.classList.add('wide');
       cleanup = await renderShorts(view, new URLSearchParams(`id=${seg[1] || ''}`));

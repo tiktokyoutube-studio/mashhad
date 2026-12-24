@@ -35,14 +35,15 @@ function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
 
 // المعاينة: CSS filter (نفس اللي كان بيستخدم)
 export function gradeCSS(g) {
+  // نفس ترتيب الرياضيات في applyGrade (عشان المعاينة = التصدير)
   const p = [];
-  if (g.b !== 1) p.push('brightness(' + g.b.toFixed(3) + ')');
-  if (g.c !== 1) p.push('contrast(' + g.c.toFixed(3) + ')');
-  if (g.s !== 1) p.push('saturate(' + g.s.toFixed(3) + ')');
-  if (g.h) p.push('hue-rotate(' + g.h.toFixed(1) + 'deg)');
-  if (g.sep) p.push('sepia(' + g.sep.toFixed(3) + ')');
-  if (g.gray) p.push('grayscale(' + g.gray.toFixed(3) + ')');
   if (g.inv) p.push('invert(' + g.inv.toFixed(3) + ')');
+  if (g.gray) p.push('grayscale(' + g.gray.toFixed(3) + ')');
+  if (g.sep) p.push('sepia(' + g.sep.toFixed(3) + ')');
+  if (g.h) p.push('hue-rotate(' + g.h.toFixed(1) + 'deg)');
+  if (g.s !== 1) p.push('saturate(' + g.s.toFixed(3) + ')');
+  if (g.c !== 1) p.push('contrast(' + g.c.toFixed(3) + ')');
+  if (g.b !== 1) p.push('brightness(' + g.b.toFixed(3) + ')');
   if (g.bl) p.push('blur(' + g.bl.toFixed(2) + 'px)');
   return p.length ? p.join(' ') : 'none';
 }

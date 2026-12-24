@@ -1,8 +1,8 @@
 // ===== رندر على السيرفر (ffmpeg) مع رجوع تلقائي للتصدير المحلي =====
-import { S, duration } from './state.js?v=19';
-import { drawClip } from './render.js?v=19';
-import { mediaUrl } from './media.js?v=19';
-import { toast } from './util.js?v=19';
+import { S, duration } from './state.js?v=20';
+import { drawClip } from './render.js?v=20';
+import { mediaUrl } from './media.js?v=20';
+import { toast } from './util.js?v=20';
 
 const LS_KEY = 'mashhad_render_url';
 export function serverURL() {

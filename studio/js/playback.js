@@ -1,9 +1,9 @@
 // ===== محرك التشغيل والصوت =====
-import { S, bus, duration } from './state.js?v=19';
-import { renderAt, videoEl, allVideoEls, mediaPool } from './render.js?v=19';
-import { mediaUrl } from './media.js?v=19';
-import { clamp } from './util.js?v=19';
-import { buildChain, normFx } from './audiofx.js?v=19';
+import { S, bus, duration } from './state.js?v=20';
+import { renderAt, videoEl, allVideoEls, mediaPool } from './render.js?v=20';
+import { mediaUrl } from './media.js?v=20';
+import { clamp } from './util.js?v=20';
+import { buildChain, normFx } from './audiofx.js?v=20';
 
 export const audio = { ctx: null, master: null, dest: null, gains: new Map(), els: new Map(), srcs: new Map(), chains: new Map(), duckTimer: null, record: null };
 

@@ -1,22 +1,23 @@
 // ===== نقطة التشغيل =====
-import { S, bus, newProject, duration, findClip, ASPECTS, undo, redo } from './state.js?v=19';
-import { db } from './db.js?v=19';
-import { fillIcons, icon, esc, toast, clamp, fmtShort, download } from './util.js?v=19';
-import { loadFontsList } from './fonts.js?v=19';
-import { addFiles, loadMediaFromDb, deleteMedia } from './media.js?v=19';
-import { renderAt, syncCanvasSize, activeAt } from './render.js?v=19';
-import { renderTimeline, initTimeline, positionPlayhead, pxPerSec } from './timeline.js?v=19';
-import { renderPanel, renderProps } from './panels.js?v=19';
+import { S, bus, newProject, duration, findClip, ASPECTS, undo, redo } from './state.js?v=20';
+import { db } from './db.js?v=20';
+import { fillIcons, icon, esc, toast, clamp, fmtShort, download } from './util.js?v=20';
+import { loadFontsList } from './fonts.js?v=20';
+import { addFiles, loadMediaFromDb, deleteMedia } from './media.js?v=20';
+import { renderAt, syncCanvasSize, activeAt } from './render.js?v=20';
+import { renderTimeline, initTimeline, positionPlayhead, pxPerSec } from './timeline.js?v=20';
+import { renderPanel, renderProps } from './panels.js?v=20';
 import {
   addMediaClip, addTextClip, splitAt, duplicateClip, deleteClip, select, setTime,
   addTrack, setAspect, emitChange, markDirty, autosave, addMusicTrack,
-} from './actions.js?v=19';
-import { play, stop, toggle, seek, setMasterVolume, setMuted, ensureAudio } from './playback.js?v=19';
-import { exportVideo, exportSupported, saveBlob } from './exporter.js?v=19';
-import { measureFx, normFx } from './audiofx.js?v=19';
-import { openTrackFx } from './fxui.js?v=19';
-import { refreshFx, chainFor, audio } from './playback.js?v=19';
-import { loadMusic } from './library.js?v=19';
+} from './actions.js?v=20';
+import { play, stop, toggle, seek, setMasterVolume, setMuted, ensureAudio } from './playback.js?v=20';
+import { exportVideo, exportSupported, saveBlob } from './exporter.js?v=20';
+import { measureFx, normFx } from './audiofx.js?v=20';
+import { exportWithFallback, serverURL, setServerURL } from './serverrender.js?v=20';
+import { openTrackFx } from './fxui.js?v=20';
+import { refreshFx, chainFor, audio } from './playback.js?v=20';
+import { loadMusic } from './library.js?v=20';
 
 const el = (id) => document.getElementById(id);
 
@@ -377,7 +378,9 @@ function openExport() {
     <div class="hint">${supported ? 'التصدير بيتم جوه المتصفح. سيب الصفحة مفتوحة لحد ما يخلص.' : '⚠️ المتصفح ده مش بيدعم التسجيل — افتح من Chrome.'}</div>
     <div id="expProg" hidden><div class="prog"><i id="expBar"></i></div><div class="hint" id="expTxt">0%</div></div>
     <div id="expOut"></div>
-    <div class="row mt12"><button class="btn primary" id="startExp" ${supported ? '' : 'disabled'}>${icon('download')} ابدأ التصدير</button>
+    <div class="fld mt12"><label>سيرفر الرندر</label><input id="srvUrl" type="text" placeholder="https://onrender.com" value="${esc(serverURL())}"></div>
+    <div class="row mt12"><button class="btn primary" id="startExp" ${supported ? '' : 'disabled'}>${icon('download')} تصدير في المتصفح</button>
+    <button class="btn" id="startSrv">${icon('bolt')} رندر على السيرفر</button>
     <button class="btn" data-close>إغلاق</button></div>`);
   card.querySelector('#startExp').onclick = async (e) => {
     const btn = e.currentTarget;
@@ -405,6 +408,46 @@ function openExport() {
     btn.textContent = 'تصدير تاني';
   };
 }
+
+
+  const srvInput = card.querySelector('#srvUrl');
+  if (srvInput) srvInput.onchange = () => setServerURL(srvInput.value);
+  const srvBtn = card.querySelector('#startSrv');
+  if (srvBtn) srvBtn.onclick = async () => {
+    if (srvInput) setServerURL(srvInput.value);
+    if (!serverURL()) return toast('اكتب رابط السيرفر الأول');
+    const bitrate = +card.querySelector('#qSel').value;
+    srvBtn.disabled = true;
+    const old = srvBtn.innerHTML;
+    srvBtn.textContent = 'جاري الرندر...';
+    card.querySelector('#expProg').hidden = false;
+    const bar = card.querySelector('#expBar'), txt = card.querySelector('#expTxt');
+    const show = (p, label) => { bar.style.width = (p * 100).toFixed(1) + '%'; txt.textContent = label || Math.round(p * 100) + '%'; };
+    try {
+      const res = await exportWithFallback({
+        onProgress: (p) => show(p),
+        onStage: (st) => {
+          const map = { waking: 'بنصحّي السيرفر...', layers: 'بنجهّز الطبقات...', creating: 'بننشئ المهمة...', rendering: 'السيرفر بيرندر...', local: 'بنصدّر في المتصفح...' };
+          txt.textContent = map[st] || st;
+        },
+        localExport: () => exportVideo({ bitrate, onProgress: (p) => show(p) }),
+      });
+      const url = URL.createObjectURL(res.blob);
+      card.querySelector('#expOut').innerHTML = `<video class="export-preview" src="${url}" controls playsinline></video>
+        <div class="hint mt8">تم: ${(res.size / 1048576).toFixed(1)} ميجا · ${res.ext.toUpperCase()}</div>`;
+      const dl = document.createElement('button');
+      dl.className = 'btn primary mt8';
+      dl.innerHTML = `${icon('download')} تحميل الفيديو`;
+      dl.onclick = () => saveBlob(res.blob, res.ext, S.proj.name);
+      card.querySelector('#expOut').appendChild(dl);
+      toast('خلص الرندر 🎉');
+    } catch (err) {
+      toast(err.message || 'فشل الرندر');
+      txt.textContent = err.message || 'فشل الرندر';
+    }
+    srvBtn.disabled = false;
+    srvBtn.innerHTML = old;
+  };
 
 // ---------------- mobile bar ----------------
 function buildMobileBar() {

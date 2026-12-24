@@ -1,5 +1,5 @@
 // ===== الحالة العامة + نموذج المشروع =====
-import { uid } from './util.js?v=32';
+import { uid } from './util.js?v=33';
 
 export const ASPECTS = {
   '16:9': { w: 1920, h: 1080 },

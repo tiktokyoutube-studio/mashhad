@@ -1,9 +1,9 @@
 // ===== رندر على السيرفر (ffmpeg) مع رجوع تلقائي للتصدير المحلي =====
-import { S, duration } from './state.js?v=32';
-import { drawClip } from './render.js?v=32';
-import { mediaUrl } from './media.js?v=32';
-import { toast } from './util.js?v=32';
-import { gradeToCube } from './filters.js?v=32';
+import { S, duration } from './state.js?v=33';
+import { drawClip } from './render.js?v=33';
+import { mediaUrl } from './media.js?v=33';
+import { toast } from './util.js?v=33';
+import { gradeToCube } from './filters.js?v=33';
 
 const LS_KEY = 'mashhad_render_url';
 export function serverURL() {
@@ -13,14 +13,17 @@ export function setServerURL(u) {
   localStorage.setItem(LS_KEY, (u || '').trim());
 }
 
-async function wake(base, tries = 4) {
-  // السيرفر المجاني بينام بعد 15 دقيقة، وأول طلب بياخد ~50 ثانية — فمهلة كل محاولة 60 ثانية
+async function wake(base, tries = 3) {
+  // السيرفر المجاني بينام بعد 15 دقيقة، وأول طلب بياخد ~50 ثانية → مهلة المحاولة 60 ثانية.
+  // لكن لو العنوان نفسه مش موجود/الشبكة مقطوعة، منستناش أكتر من ~20 ثانية وبعدها رجوع محلي فورًا.
+  const t0 = Date.now();
   for (let i = 0; i < tries; i++) {
     try {
       const r = await fetch(base + '/health', { cache: 'no-store', signal: AbortSignal.timeout(60000) });
       if (r.ok) return true;
     } catch (e) {}
-    await new Promise((res) => setTimeout(res, 3000));
+    if (Date.now() - t0 > 20000) return false;
+    await new Promise((res) => setTimeout(res, 2500));
   }
   return false;
 }

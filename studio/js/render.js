@@ -1,9 +1,9 @@
 // ===== محرّك الرسم: يجمع كل الطبقات في الكانفاس =====
-import { S } from './state.js?v=2';
-import { mediaUrl } from './media.js?v=2';
-import { filterCSS } from './library.js?v=2';
-import { ensureFont } from './fonts.js?v=2';
-import { clamp } from './util.js?v=2';
+import { S } from './state.js?v=3';
+import { mediaUrl } from './media.js?v=3';
+import { filterCSS } from './library.js?v=3';
+import { ensureFont } from './fonts.js?v=3';
+import { clamp } from './util.js?v=3';
 
 const vels = new Map(); // clipId -> video element
 const imgs = new Map(); // mediaId -> Image
@@ -32,6 +32,8 @@ export function videoEl(clip) {
     v.playsInline = true;
     v.crossOrigin = 'anonymous';
     v.muted = false;
+    v.addEventListener('loadeddata', () => { try { v.currentTime = Math.max(0, localFor(clip, S.time)); } catch (e) {} bus.emit('time'); });
+    v.addEventListener('seeked', () => bus.emit('time'));
     vels.set(clip.id, v);
   }
   return v;
@@ -50,6 +52,8 @@ export function dropClipEls(clipId) {
   if (v) { try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) {} vels.delete(clipId); }
 }
 export function allVideoEls() { return [...vels.values()]; }
+
+function localFor(c, t) { return Math.max(0, (t - c.start) * (c.speed || 1) + (c.in || 0)); }
 
 export function activeAt(c, t) { return t >= c.start - 1e-6 && t < c.start + c.dur - 1e-6; }
 export function localTime(c, t) { return clamp((t - c.start) * (c.speed || 1) + (c.in || 0), 0, Math.max(0.02, (S.media[c.mediaId]?.dur || 1e9))); }
@@ -173,6 +177,11 @@ function drawVisual(ctx, c, t, ef, amt) {
   let src = null;
   if (c.kind === 'video') {
     const v = videoEl(c);
+    if (v && v.readyState < 2 && v.readyState >= 1 && !v._seeking) {
+      v._seeking = true;
+      try { v.currentTime = localFor(c, t); } catch (e) {}
+      setTimeout(() => { v._seeking = false; }, 600);
+    }
     if (!v || v.readyState < 2) { drawPlaceholder(ctx, bw, bh, c.kind); return; }
     src = v;
   } else {

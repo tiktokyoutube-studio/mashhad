@@ -272,7 +272,7 @@ input[type=range]::-moz-range-thumb{width:13px;height:13px;border:0;border-radiu
 .zoom input{width:90px}
 .tl-body{flex:1;min-height:0;display:flex;overflow:hidden}
 .tl-gutter{
-  width:112px;flex:0 0 auto;background:var(--surface);border-inline-end:1px solid var(--line);overflow:hidden;
+  width:136px;flex:0 0 auto;background:var(--surface);border-inline-end:1px solid var(--line);overflow:hidden;
 }
 .g-spacer{height:26px}
 .g-track{

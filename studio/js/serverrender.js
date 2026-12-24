@@ -1,8 +1,9 @@
 // ===== رندر على السيرفر (ffmpeg) مع رجوع تلقائي للتصدير المحلي =====
-import { S, duration } from './state.js?v=23';
-import { drawClip } from './render.js?v=23';
-import { mediaUrl } from './media.js?v=23';
-import { toast } from './util.js?v=23';
+import { S, duration } from './state.js?v=24';
+import { drawClip } from './render.js?v=24';
+import { mediaUrl } from './media.js?v=24';
+import { toast } from './util.js?v=24';
+import { gradeToCube } from './filters.js?v=24';
 
 const LS_KEY = 'mashhad_render_url';
 export function serverURL() {
@@ -49,7 +50,15 @@ export function buildManifest() {
         if (!rec) continue;
         const name = `v${vi++}_${c.id}.${(rec.mime || '').includes('mp4') ? 'mp4' : (rec.mime || '').includes('webm') ? 'webm' : 'bin'}`;
         assets.push({ name, blob: rec.blob });
-        manifest.video.push({ file: name, type: c.kind === 'image' ? 'image' : 'video', dur: c.dur, in: c.in || 0 });
+        const vrec = { file: name, type: c.kind === 'image' ? 'image' : 'video', dur: c.dur, in: c.in || 0 };
+        // فلتر اللون: نفس بارامترات المعاينة بتتحول لملف .cube والتصدير بيستخدم lut3d
+        if (c.look && c.look.g) {
+          const lname = `lut${vi}_${c.id}.cube`;
+          assets.push({ name: lname, blob: new Blob([gradeToCube(c.look.g, 17)], { type: 'text/plain' }) });
+          vrec.lut = lname;
+          if (c.look.g.vignette) vrec.vignette = c.look.g.vignette;
+        }
+        manifest.video.push(vrec);
         // صوت الفيديو نفسه
         if (c.kind === 'video' && (c.volume ?? 1) > 0) {
           manifest.audio.push({ file: name, start: c.start, dur: c.dur, in: c.in || 0, volume: c.volume ?? 1, fadeIn: c.fadeIn || 0, fadeOut: c.fadeOut || 0, fx: tr.fx || {} });

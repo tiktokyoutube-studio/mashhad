@@ -1,16 +1,17 @@
 // ===== اللوحات: المكتبة (يسار) + الخصائص (يمين) =====
-import { S, bus, findClip, duration } from './state.js?v=23';
-import { FILTERS, EFFECTS, TRANSITIONS, STICKER_CATS, SHAPES, COLORS, TEXT_ANIMS, loadMusic, filterCSS } from './library.js?v=23';
-import { loadFontsList, previewFont, ensureFont } from './fonts.js?v=23';
+import { S, bus, findClip, duration } from './state.js?v=24';
+import { FILTERS, EFFECTS, TRANSITIONS, STICKER_CATS, SHAPES, COLORS, TEXT_ANIMS, loadMusic, filterCSS } from './library.js?v=24';
+import { loadFontsList, previewFont, ensureFont } from './fonts.js?v=24';
 import {
   addMediaClip, addTextClip, addStickerClip, addShapeClip, addMusicTrack, emitChange,
   setProp, applyFilterPreset, applyTransition, splitAt, duplicateClip, deleteClip, setTime, select, setAspect,
-} from './actions.js?v=23';
-import { deleteMedia, addFiles } from './media.js?v=23';
-import { renderAt } from './render.js?v=23';
-import { panelAI } from './ai.js?v=23';
-import { openTrackFx } from './fxui.js?v=23';
-import { esc, icon, fmtShort, toast, clamp, $ } from './util.js?v=23';
+} from './actions.js?v=24';
+import { deleteMedia, addFiles } from './media.js?v=24';
+import { renderAt } from './render.js?v=24';
+import { panelAI } from './ai.js?v=24';
+import { openTrackFx } from './fxui.js?v=24';
+import { buildFilters, FILTER_FAMILIES, paintFilterThumb } from './filters.js?v=24';
+import { esc, icon, fmtShort, toast, clamp, $ } from './util.js?v=24';
 
 const el = (id) => document.getElementById(id);
 
@@ -279,49 +280,93 @@ async function panelMusic(body) {
   };
 }
 
+// ---------- مكتبة الفلاتر: 1000+ فلتر بـvirtualized grid ----------
+let fxFam = 'all', fxQuery = '';
 function panelFx(body) {
-  body.innerHTML = `<div class="sec-title">فلاتر جاهزة</div>`;
-  const g = document.createElement('div');
-  g.className = 'tiles';
-  FILTERS.forEach((f) => {
-    const t = document.createElement('button');
-    t.className = 'tile';
-    const cv = document.createElement('canvas');
-    cv.width = 96; cv.height = 96;
-    drawFilterThumb(cv, f);
-    t.appendChild(cv);
-    t.insertAdjacentHTML('beforeend', `<span class="tl-name">${esc(f.name)}</span>`);
-    t.onclick = () => {
-      const s = findClip(S.sel);
-      if (!s) { toast('اختار مقطع الأول'); return; }
-      applyFilterPreset(s.c, f);
-      renderAt(S.time);
-      renderProps();
+  const all = buildFilters();
+  body.innerHTML = `
+    <div class="fsearch">
+      <input id="fxq" placeholder="ابحث في ${all.length} فلتر..." value="${esc(fxQuery)}">
+      <div class="chips" id="fxchips">
+        <button class="chip ${fxFam === 'all' ? 'on' : ''}" data-f="all">الكل (${all.length})</button>
+        ${FILTER_FAMILIES.map(function (f) { return `<button class="chip ${fxFam === f.id ? 'on' : ''}" data-f="${f.id}">${f.name}</button>`; }).join('')}
+      </div>
+    </div>
+    <div class="vscroll" id="fxscroll"><div class="vspace" id="fxspace"></div></div>`;
+  const q = el('fxq');
+  q.oninput = function () { fxQuery = q.value.trim().toLowerCase(); drawFilterGrid(); };
+  body.querySelectorAll('#fxchips .chip').forEach(function (c) {
+    c.onclick = function () {
+      fxFam = c.dataset.f;
+      body.querySelectorAll('#fxchips .chip').forEach(function (x) { x.classList.toggle('on', x === c); });
+      drawFilterGrid();
     };
-    g.appendChild(t);
   });
-  body.appendChild(g);
-  const t2 = document.createElement('div');
-  t2.className = 'sec-title mt16';
-  t2.textContent = 'مؤثرات (فيكات)';
-  body.appendChild(t2);
-  const g2 = document.createElement('div');
-  g2.className = 'grid2';
-  EFFECTS.forEach((e) => {
-    const b = document.createElement('button');
-    b.className = 'tile wide';
-    b.textContent = e.name;
-    b.onclick = () => {
-      const s = findClip(S.sel);
-      if (!s) { toast('اختار مقطع الأول'); return; }
-      s.c.effect = e.id;
-      emitChange();
-      renderAt(S.time);
-      renderProps();
-    };
-    g2.appendChild(b);
+  drawFilterGrid();
+}
+
+function drawFilterGrid() {
+  const all = buildFilters();
+  const items = all.filter(function (f) {
+    if (fxFam !== 'all' && f.fam !== fxFam) return false;
+    if (fxQuery) {
+      const hay = (f.name + ' ' + f.sub + ' ' + f.tags.join(' ')).toLowerCase();
+      if (hay.indexOf(fxQuery) < 0) return false;
+    }
+    return true;
   });
-  body.appendChild(g2);
+  const scroll = el('fxscroll'), space = el('fxspace');
+  if (!scroll) return;
+  const COLS = 3, CELL = 92, GAP = 7, ROWH = CELL + GAP;
+  const rows = Math.ceil(items.length / COLS);
+  space.style.height = rows * ROWH + 'px';
+  space.innerHTML = '';
+  let lastStart = -1;
+  function paint() {
+    const top = scroll.scrollTop, h = scroll.clientHeight;
+    const startRow = Math.max(0, Math.floor(top / ROWH) - 1);
+    const endRow = Math.min(rows, Math.ceil((top + h) / ROWH) + 1);
+    if (startRow === lastStart) return;
+    lastStart = startRow;
+    space.innerHTML = '';
+    for (let r = startRow; r < endRow; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const i = r * COLS + c;
+        if (i >= items.length) break;
+        const f = items[i];
+        const t = document.createElement('button');
+        t.className = 'tile fx-tile';
+        t.style.cssText = 'position:absolute;width:' + CELL + 'px;height:' + CELL + 'px;left:' + (c * (CELL + GAP)) + 'px;top:' + (r * ROWH) + 'px';
+        const cv = document.createElement('canvas');
+        cv.width = 72; cv.height = 72;
+        paintFilterThumb(cv, f.g);
+        t.appendChild(cv);
+        const lb = document.createElement('span');
+        lb.className = 'tl-name';
+        lb.textContent = f.name;
+        t.appendChild(lb);
+        t.title = f.sub;
+        t.onclick = function () { applyLook(f); };
+        space.appendChild(t);
+      }
+    }
+  }
+  scroll.onscroll = paint;
+  paint();
+}
+
+export function applyLook(f) {
+  const s = findClip(S.sel);
+  if (!s) { toast('اختار مقطع الأول'); return; }
+  const g = f.g;
+  s.c.filter = { brightness: g.b, contrast: g.c, saturate: g.s, hue: g.h, blur: g.bl, grayscale: g.gray, sepia: g.sep, invert: g.inv };
+  s.c.look = { id: f.id, name: f.name, g: g };
+  if (g.vignette) s.c.effect = 'vignette';
+  else if (g.grain) s.c.effect = 'grain';
+  emitChange();
+  renderAt(S.time);
+  renderProps();
+  toast('الفلتر: ' + f.name);
 }
 
 function drawFilterThumb(cv, f) {

@@ -1,9 +1,9 @@
 // ===== الذكاء الاصطناعي: صور + كتابة + صوت (بدون مفاتيح API) =====
-import { S } from './state.js?v=23';
-import { addFiles } from './media.js?v=23';
-import { addMediaClip, addTextClip, emitChange } from './actions.js?v=23';
-import { renderAt } from './render.js?v=23';
-import { esc, icon, toast } from './util.js?v=23';
+import { S } from './state.js?v=24';
+import { addFiles } from './media.js?v=24';
+import { addMediaClip, addTextClip, emitChange } from './actions.js?v=24';
+import { renderAt } from './render.js?v=24';
+import { esc, icon, toast } from './util.js?v=24';
 
 const POLL_IMG = 'https://image.pollinations.ai/prompt/';
 const POLL_TXT = 'https://text.pollinations.ai/';

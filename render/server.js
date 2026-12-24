@@ -64,6 +64,17 @@ function saveStream(req, file, job) {
   });
 }
 
+// فلتر اللون المرفوع كـ.cube من المتصفح (نفس اللي في المعاينة)
+function lookChain(job, s) {
+  let out = '';
+  if (s.lut) {
+    const f = path.join(job.dir, s.lut).replace(/'/g, "");
+    if (fs.existsSync(f)) out += `,lut3d=file='${f}':interp=tetrahedral`;
+  }
+  if (s.vignette) out += `,vignette=angle=PI/${Math.max(3, Math.round(3 + (1 - s.vignette) * 6))}`;
+  return out;
+}
+
 // ---------- ffmpeg ----------
 function fmt(n, d = 3) { return Number(n).toFixed(d); }
 
@@ -112,9 +123,9 @@ function buildArgs(job) {
     const dur = Math.max(0.05, s.dur || 3);
     const fit = `scale=${W}:${H}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2:color=${(m.bg || '#000000').replace('#', '0x')},setsar=1,fps=${FPS}`;
     if (s.type === 'image') {
-      filter.push(`[${idx}:v]${fit},trim=duration=${fmt(dur)},setpts=PTS-STARTPTS[v${idx}]`);
+      filter.push(`[${idx}:v]${fit},trim=duration=${fmt(dur)},setpts=PTS-STARTPTS${lookChain(job, s)}[v${idx}]`);
     } else {
-      filter.push(`[${idx}:v]trim=start=${fmt(s.in || 0)}:duration=${fmt(dur)},setpts=PTS-STARTPTS,${fit}[v${idx}]`);
+      filter.push(`[${idx}:v]trim=start=${fmt(s.in || 0)}:duration=${fmt(dur)},setpts=PTS-STARTPTS,${fit}${lookChain(job, s)}[v${idx}]`);
     }
     segLabels.push(`[v${idx}]`);
   });

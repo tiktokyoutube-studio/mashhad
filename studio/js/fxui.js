@@ -1,9 +1,10 @@
 // ===== لوحة مؤثرات الصوت لكل مسار =====
-import { S, bus } from './state.js?v=23';
-import { refreshFx, chainFor, audio } from './playback.js?v=23';
-import { normFx, measureFx } from './audiofx.js?v=23';
-import { markDirty } from './actions.js?v=23';
-import { icon, esc, toast } from './util.js?v=23';
+import { S, bus } from './state.js?v=24';
+import { refreshFx, chainFor, audio } from './playback.js?v=24';
+import { normFx, measureFx } from './audiofx.js?v=24';
+import { markDirty } from './actions.js?v=24';
+import { icon, esc, toast } from './util.js?v=24';
+import { buildPresets, PRESET_FAMILIES } from './presets.js?v=24';
 
 const DEFS = [
   { k: 'gate', name: 'جيت (قطع الضوضاء)', ic: 'filter', params: [['threshold', 'العتبة', 0.005, 0.4, 0.005]] },
@@ -26,6 +27,13 @@ export function openTrackFx(track) {
     <button class="x-close" data-close>${icon('close')}</button>
     <h3>مؤثرات الصوت — ${esc(track.name)}</h3>
     <div class="hint">المؤثرات بتشتغل لايف على المسار ده، وبتتحفظ مع المشروع، وبتنطبق على التصدير.</div>
+    <div class="preset-box">
+      <div class="fsearch">
+        <input id="pQ" placeholder="ابحث في ${buildPresets().length} بريسيت جاهز...">
+        <div class="chips" id="pChips"></div>
+      </div>
+      <div class="vlist" id="pList"><div class="vspace" id="pSpace"></div></div>
+    </div>
     <div class="fx-rack" id="fxRack"></div>
     <div class="row mt12">
       <button class="btn primary sm" id="fxAdd">${icon('plus')} إضافة مؤثر</button>
@@ -38,6 +46,7 @@ export function openTrackFx(track) {
 
   const rack = card.querySelector('#fxRack');
   const save = () => { refreshFx(track); markDirty(); };
+  wirePresets(card, track, save);
 
   DEFS.forEach((d) => {
     const on = !!track.fx[d.k].on;
@@ -100,4 +109,63 @@ function fmt(v, unit) {
   if (unit === 'dB') return n.toFixed(1) + ' dB';
   if (unit === 'ث') return n.toFixed(2) + 'ث';
   return (Math.abs(n) >= 10 ? n.toFixed(0) : n.toFixed(2));
+}
+
+
+// ---------- مكتبة 5000 بريسيت صوت (virtualized) ----------
+let pFam = 'all', pQuery = '';
+function wirePresets(card, track, save) {
+  const chips = card.querySelector('#pChips');
+  const all = buildPresets();
+  chips.innerHTML = `<button class="chip ${pFam === 'all' ? 'on' : ''}" data-f="all">الكل (${all.length})</button>` +
+    PRESET_FAMILIES.map((f) => `<button class="chip ${pFam === f.id ? 'on' : ''}" data-f="${f.id}">${f.name}</button>`).join('');
+  chips.querySelectorAll('.chip').forEach((c) => {
+    c.onclick = () => {
+      pFam = c.dataset.f;
+      chips.querySelectorAll('.chip').forEach((x) => x.classList.toggle('on', x === c));
+      drawPresets(card, track, save);
+    };
+  });
+  const q = card.querySelector('#pQ');
+  q.oninput = () => { pQuery = q.value.trim().toLowerCase(); drawPresets(card, track, save); };
+  drawPresets(card, track, save);
+}
+
+function drawPresets(card, track, save) {
+  const list = card.querySelector('#pList'), space = card.querySelector('#pSpace');
+  if (!list || !space) return;
+  const items = buildPresets().filter((p) => {
+    if (pFam !== 'all' && p.fam !== pFam) return false;
+    if (pQuery) return (p.name + ' ' + p.tags.join(' ')).toLowerCase().indexOf(pQuery) >= 0;
+    return true;
+  });
+  const ROWH = 34;
+  space.style.height = items.length * ROWH + 'px';
+  space.innerHTML = '';
+  let last = -1;
+  function paint() {
+    const start = Math.max(0, Math.floor(list.scrollTop / ROWH) - 1);
+    const end = Math.min(items.length, Math.ceil((list.scrollTop + list.clientHeight) / ROWH) + 1);
+    if (start === last) return;
+    last = start;
+    space.innerHTML = '';
+    for (let i = start; i < end; i++) {
+      const p = items[i];
+      const row = document.createElement('button');
+      row.className = 'prow';
+      row.style.top = i * ROWH + 'px';
+      const on = [];
+      Object.keys(p.fx).forEach((k) => { if (p.fx[k] && p.fx[k].on) on.push(k); });
+      row.innerHTML = `<b>${esc(p.name)}</b><span>${on.join(' · ') || 'بدون'}</span>`;
+      row.onclick = () => {
+        track.fx = normFx(JSON.parse(JSON.stringify(p.fx)));
+        save();
+        toast('اتطبق: ' + p.name);
+        openTrackFx(track);
+      };
+      space.appendChild(row);
+    }
+  }
+  list.onscroll = paint;
+  paint();
 }

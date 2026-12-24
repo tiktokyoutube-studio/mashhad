@@ -130,8 +130,8 @@ function buildArgs(job) {
     segLabels.push(`[v${idx}]`);
   });
 
-  const totalSeg = segs.reduce((a, s) => a + Math.max(0.05, s.dur || 3), 0);
-  const pad = Math.max(0, (m.duration || totalSeg) - totalSeg);
+  // نمدّد صورة آخر مقطع لحد طول التايم لاين بالظبط (مش بالمدد الاسمية — ممكن المصدر أقصر)
+  const target = Math.max(0.1, m.duration || 5);
   if (segLabels.length === 0) {
     filter.push(`color=c=${(m.bg || '#000000').replace('#', '0x')}:s=${W}x${H}:d=${fmt(m.duration || 5)}:r=${FPS}[base]`);
   } else if (segLabels.length === 1) {
@@ -139,10 +139,8 @@ function buildArgs(job) {
   } else {
     filter.push(`${segLabels.join('')}concat=n=${segLabels.length}:v=1:a=0[rawbase]`);
   }
-  if (segLabels.length > 0 && pad > 0.04) {
-    filter.push(`[rawbase]tpad=stop_mode=clone:stop_duration=${fmt(pad)}[base]`);
-  } else if (segLabels.length > 0) {
-    filter.push(`[rawbase]null[base]`);
+  if (segLabels.length > 0) {
+    filter.push(`[rawbase]tpad=stop_mode=clone:stop_duration=${fmt(target)}[base]`);
   }
 
   // 2) طبقات PNG (نص/ستيكرز/أشكال مرسومة في المتصفح)
@@ -176,6 +174,7 @@ function buildArgs(job) {
     if (a.fadeOut) chain.push(`afade=t=out:st=${fmt(Math.max(0, dur - a.fadeOut))}:d=${fmt(a.fadeOut)}`);
     chain.push(...audioFxChain(a.fx));
     if (start > 0) chain.push(`adelay=${Math.round(start * 1000)}|${Math.round(start * 1000)}`);
+    chain.push('apad');   // نكمّل صمت لحد نهاية التايم لاين (الصوت ما يخلصش قبل الصورة)
     filter.push(`[${idx}:a]${chain.join(',')}[a${i}]`);
     aLabels.push(`[a${i}]`);
   });

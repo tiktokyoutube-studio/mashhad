@@ -159,6 +159,8 @@ export function videoUrl(v) { return publicUrl('videos', v.storage_path); }
 
 // ---------- icons ----------
 const P = {
+  flag: '<path d="M5 21V4"/><path d="M5 5h11l-1.6 3.2L16 12H5"/>',
+  link: '<path d="M9.5 14.5 14.5 9.5"/><path d="M7 17a3.5 3.5 0 0 1 0-5l2-2"/><path d="M17 7a3.5 3.5 0 0 1 0 5l-2 2"/>',
   menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
   sliders: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h10M18 18h2"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="16" cy="18" r="2"/>',

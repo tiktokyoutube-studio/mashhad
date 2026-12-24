@@ -3,12 +3,12 @@ import {
   supabase, state, esc, icon, fmtDur, fmtNum, fmtViews, timeAgo, fmtDate, avatarHtml, thumbUrl,
   publicUrl, videoUrl, hydrateChannels, toast, openModal, confirmDialog, dropdownMenu, copyText, MAX_UPLOAD_BYTES,
   isYoutube, ytEmbedUrl, isArchive, archiveEmbedUrl, archiveStreamUrl, isAudio
-} from './lib.js?v=36';
-import { loadPool, rankDocs, moderateComment, invalidatePool } from './ai.js?v=36';
-import { offlineDownload, offlineUrlFor, offlineGet, offlineSource, offlineBlockedReason, fmtBytes as offFmtBytes } from './offline.js?v=36';
-import { adSlot } from './ads.js?v=36';
-import { openShareSheet, referralSource } from './lib.js?v=36';
-import { createPlayer } from './player.js?v=36';
+} from './lib.js?v=37';
+import { loadPool, rankDocs, moderateComment, invalidatePool } from './ai.js?v=37';
+import { offlineDownload, offlineUrlFor, offlineGet, offlineSource, offlineBlockedReason, fmtBytes as offFmtBytes } from './offline.js?v=37';
+import { adSlot } from './ads.js?v=37';
+import { openShareSheet, referralSource } from './lib.js?v=37';
+import { createPlayer } from './player.js?v=37';
 
 export const CATEGORIES = [
   { id: 'all', label: 'الكل', icon: 'sparkles' },
@@ -48,7 +48,7 @@ export function videoShareUrl(v) {
 }
 
 // ---------- ads ----------
-import { currentCfg as adsCfg } from './ads.js?v=36';
+import { currentCfg as adsCfg } from './ads.js?v=37';
 
 // ---------- cards ----------
 function licShort(lic) {
@@ -80,7 +80,7 @@ export function videoCard(v, { compact = false, showPrivacy = false } = {}) {
     <div class="vbody">
       <a href="#/c/${esc(ch.username || '')}" tabindex="-1">${avatarHtml(ch, compact ? 30 : 36)}</a>
       <div class="vmeta">
-        <a class="vtitle" href="#/watch/${v.id}">${esc(v.title)}</a>
+        <a class="vtitle" href="#/watch/${v.id}">${esc(v.title_ar || v.title)}${v.title_ar ? `<span class="vtitle-orig" style="display:block;font-size:11.5px;font-weight:500;opacity:.6;margin-top:2px;direction:ltr;text-align:right">${esc(v.title)}</span>` : ''}</a>
         <div class="vsub">
           <a href="#/c/${esc(ch.username || '')}">${esc(ch.display_name || 'قناة')}</a>
           <span class="dot"></span><span>${fmtViews(v.views)}</span>
@@ -562,7 +562,8 @@ export async function renderWatch(root, params) {
   <div class="watch">
     <div class="watch-main">
       <div id="playerMount"></div>
-      <h1 class="watch-title">${esc(video.title)}</h1>
+      <h1 class="watch-title">${esc(video.title_ar || video.title)}</h1>
+      ${video.title_ar ? `<div class="tiny muted" style="direction:ltr;text-align:right;margin:-4px 0 10px">${esc(video.title)}</div>` : ''}
       <div class="watch-meta">
         <div class="row" style="gap:8px">
           <a href="#/c/${esc(ch.username || '')}">${avatarHtml(ch, 42)}</a>

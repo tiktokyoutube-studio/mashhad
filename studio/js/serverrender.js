@@ -1,9 +1,9 @@
 // ===== رندر على السيرفر (ffmpeg) مع رجوع تلقائي للتصدير المحلي =====
-import { S, duration } from './state.js?v=30';
-import { drawClip } from './render.js?v=30';
-import { mediaUrl } from './media.js?v=30';
-import { toast } from './util.js?v=30';
-import { gradeToCube } from './filters.js?v=30';
+import { S, duration } from './state.js?v=31';
+import { drawClip } from './render.js?v=31';
+import { mediaUrl } from './media.js?v=31';
+import { toast } from './util.js?v=31';
+import { gradeToCube } from './filters.js?v=31';
 
 const LS_KEY = 'mashhad_render_url';
 export function serverURL() {
@@ -13,13 +13,14 @@ export function setServerURL(u) {
   localStorage.setItem(LS_KEY, (u || '').trim());
 }
 
-async function wake(base, tries = 6) {
+async function wake(base, tries = 4) {
+  // السيرفر المجاني بينام بعد 15 دقيقة، وأول طلب بياخد ~50 ثانية — فمهلة كل محاولة 60 ثانية
   for (let i = 0; i < tries; i++) {
     try {
-      const r = await fetch(base + '/health', { cache: 'no-store', signal: AbortSignal.timeout(15000) });
+      const r = await fetch(base + '/health', { cache: 'no-store', signal: AbortSignal.timeout(60000) });
       if (r.ok) return true;
     } catch (e) {}
-    await new Promise((res) => setTimeout(res, 4000));
+    await new Promise((res) => setTimeout(res, 3000));
   }
   return false;
 }

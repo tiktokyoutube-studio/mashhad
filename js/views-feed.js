@@ -3,12 +3,12 @@ import {
   supabase, state, esc, icon, fmtDur, fmtNum, fmtViews, timeAgo, fmtDate, avatarHtml, thumbUrl,
   publicUrl, videoUrl, hydrateChannels, toast, openModal, confirmDialog, dropdownMenu, copyText, MAX_UPLOAD_BYTES,
   isYoutube, ytEmbedUrl, isArchive, archiveEmbedUrl, archiveStreamUrl
-} from './lib.js?v=27';
-import { loadPool, rankDocs, moderateComment, invalidatePool } from './ai.js?v=27';
-import { offlineDownload, offlineUrlFor, offlineGet, offlineSource, offlineBlockedReason, fmtBytes as offFmtBytes } from './offline.js?v=27';
-import { adSlot } from './ads.js?v=27';
-import { openShareSheet, referralSource } from './lib.js?v=27';
-import { createPlayer } from './player.js?v=27';
+} from './lib.js?v=28';
+import { loadPool, rankDocs, moderateComment, invalidatePool } from './ai.js?v=28';
+import { offlineDownload, offlineUrlFor, offlineGet, offlineSource, offlineBlockedReason, fmtBytes as offFmtBytes } from './offline.js?v=28';
+import { adSlot } from './ads.js?v=28';
+import { openShareSheet, referralSource } from './lib.js?v=28';
+import { createPlayer } from './player.js?v=28';
 
 export const CATEGORIES = [
   { id: 'all', label: 'الكل', icon: 'sparkles' },
@@ -21,7 +21,9 @@ export const CATEGORIES = [
   { id: 'sports', label: 'رياضة', icon: 'fire' },
   { id: 'vlog', label: 'فلوق', icon: 'cam' },
   { id: 'film', label: 'أفلام', icon: 'film' },
-  { id: 'opensource', label: 'رخصة مفتوحة', icon: 'globe' }
+  { id: 'fresh', label: 'جديد', icon: 'bolt' },
+  { id: 'egyptian', label: 'مصري', icon: 'flag' },
+  { id: 'opensource', label: 'أرشيف', icon: 'globe' }
 ];
 
 // ---------- share url ----------
@@ -44,7 +46,7 @@ export function videoShareUrl(v) {
 }
 
 // ---------- ads ----------
-import { currentCfg as adsCfg } from './ads.js?v=27';
+import { currentCfg as adsCfg } from './ads.js?v=28';
 
 // ---------- cards ----------
 function licShort(lic) {
@@ -223,13 +225,36 @@ export async function renderHome(root) {
     let rows = [];
     const chip = state.chips || 'all';
     if (chip === 'opensource') {
-      const { data, error } = await supabase.rpc('open_source_videos', { p_limit: 12, p_offset: offset });
-      if (error) toast('مشكلة في تحميل المكتبة المفتوحة', 'err');
-      rows = (data || []).map(r => ({ ...r, channel: { display_name: r.channel_name, username: r.channel_username } }));
-    } else if (chip === 'all') {
-      const { data, error } = await supabase.rpc('home_feed', { p_limit: 12, p_offset: offset, p_short: false });
-      if (error) { console.warn(error.message); toast('مشكلة في تحميل التوصيات', 'err'); }
-      rows = data || [];
+      const { data, error } = await supabase.from('videos')
+        .select('*, profiles!videos_owner_fkey(id,username,display_name,avatar_url)')
+        .eq('visibility', 'public').eq('source', 'archive').eq('is_short', false)
+        .order('views', { ascending: false }).order('published_at', { ascending: false })
+        .range(offset, offset + 11);
+      if (error) toast('مشكلة في تحميل الأرشيف', 'err');
+      rows = (data || []).map(r => ({ ...r, channel: r.profiles }));
+    } else if (chip === 'all' || chip === 'fresh') {
+      // الرئيسية = المحتوى الجديد والأصلي فقط (بدون أرشيف)
+      const { data, error } = await supabase.from('videos')
+        .select('*, profiles!videos_owner_fkey(id,username,display_name,avatar_url)')
+        .eq('visibility', 'public').eq('is_short', false).neq('source', 'archive')
+        .order('published_at', { ascending: false })
+        .range(offset, offset + 11);
+      if (error) { console.warn(error.message); toast('مشكلة في تحميل الفيديوهات', 'err'); }
+      rows = (data || []).map(r => ({ ...r, channel: r.profiles }));
+      if (chip === 'all' && offset === 0 && rows.length < 6) {
+        // لو المحتوى الجديد لسه قليل، نكمّل من الأرشيف بعد أول صف
+        const { data: arch } = await supabase.from('videos')
+          .select('*, profiles!videos_owner_fkey(id,username,display_name,avatar_url)')
+          .eq('visibility', 'public').eq('source', 'archive').eq('is_short', false)
+          .order('views', { ascending: false }).limit(6);
+        rows = rows.concat((arch || []).map(r => ({ ...r, channel: r.profiles })));
+      }
+    } else if (chip === 'egyptian') {
+      const { data } = await supabase.from('videos')
+        .select('*, profiles!videos_owner_fkey(id,username,display_name,avatar_url)')
+        .eq('visibility', 'public').eq('is_short', false).contains('tags', ['مصري'])
+        .order('published_at', { ascending: false }).range(offset, offset + 11);
+      rows = (data || []).map(r => ({ ...r, channel: r.profiles }));
     } else {
       const { data } = await supabase.from('videos')
         .select('*').eq('visibility', 'public').eq('category', chip).eq('is_short', false)

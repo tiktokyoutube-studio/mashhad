@@ -21,6 +21,19 @@ let running = false;
 
 function newId() { return crypto.randomBytes(9).toString('hex'); }
 
+// صمام أمان عام: حد مهام في اليوم للسيرفر كله + مفتاح إيقاف فوري
+const DAILY_MAX = parseInt(process.env.DAILY_MAX_JOBS || '100', 10);
+const ADMIN_TOKEN = process.env.ADMIN_TOKEN || '';
+let paused = false;
+let daily = { day: new Date().toISOString().slice(0, 10), count: 0 };
+
+function todayKey() { return new Date().toISOString().slice(0, 10); }
+function dailyCount() {
+  const k = todayKey();
+  if (daily.day !== k) daily = { day: k, count: 0 };
+  return daily.count;
+}
+
 // حد لعدد المهام لكل IP في الساعة
 const RL_WINDOW = 60 * 60 * 1000;
 const RL_MAX = 10;
@@ -291,10 +304,21 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === 'OPTIONS') return send(res, 204, '');
 
-  if (p === '/health' || p === '/') return send(res, 200, { ok: true, jobs: jobs.size, queue: queue.length });
+  if (p === '/health' || p === '/') return send(res, 200, { ok: true, jobs: jobs.size, queue: queue.length, paused: paused, today: dailyCount(), dailyMax: DAILY_MAX });
+
+  // إدارة: إيقاف/تشغيل استقبال المهام بتوكن
+  if (p.startsWith('/api/admin/')) {
+    if (!ADMIN_TOKEN || req.headers['x-admin-token'] !== ADMIN_TOKEN) return send(res, 403, { error: 'forbidden' });
+    if (p === '/api/admin/status') return send(res, 200, { paused: paused, today: dailyCount(), dailyMax: DAILY_MAX, jobs: jobs.size, queue: queue.length, uptimeSec: Math.round(process.uptime()) });
+    if (p === '/api/admin/stop' && req.method === 'POST') { paused = true; return send(res, 200, { paused: true }); }
+    if (p === '/api/admin/start' && req.method === 'POST') { paused = false; return send(res, 200, { paused: false }); }
+    return send(res, 404, { error: 'unknown admin route' });
+  }
 
   // POST /api/jobs
   if (p === '/api/jobs' && req.method === 'POST') {
+    if (paused) return send(res, 503, { error: 'paused', message: 'السيرفر متوقف مؤقتًا عن استقبال مهام جديدة. جرّب بعدين أو صدّر في المتصفح.' });
+    if (dailyCount() >= DAILY_MAX) return send(res, 429, { error: 'daily limit', message: `السيرفر وصل للحد اليومي (${DAILY_MAX} مهمة). جرّب بكرة أو صدّر في المتصفح.`, dailyMax: DAILY_MAX });
     const rl = rateLimited(req);
     if (rl.limited) return send(res, 429, { error: 'rate limited', message: `وصلت للحد الأقصى (${RL_MAX} مهمة في الساعة). جرّب تاني بعد ${rl.retryIn} دقيقة.`, retryInMinutes: rl.retryIn });
     try {
@@ -305,6 +329,7 @@ const server = http.createServer(async (req, res) => {
       const tok = typeof body.token === 'string' && /^[\w-]{8,64}$/.test(body.token) ? body.token : null;
       const job = { id, dir, manifest: body.manifest || body, status: 'uploading', progress: 0, bytes: 0, created: Date.now(), error: null, token: tok };
       jobs.set(id, job);
+      daily.count = dailyCount() + 1;
       return send(res, 200, { id, maxBytes: MAX_BYTES });
     } catch (e) { return send(res, 400, { error: String(e.message || e) }); }
   }

@@ -1,10 +1,10 @@
 // ===== لوحة مؤثرات الصوت لكل مسار =====
-import { S, bus } from './state.js?v=35';
-import { refreshFx, chainFor, audio } from './playback.js?v=35';
-import { normFx, measureFx } from './audiofx.js?v=35';
-import { markDirty } from './actions.js?v=35';
-import { icon, esc, toast } from './util.js?v=35';
-import { buildPresets, PRESET_FAMILIES } from './presets.js?v=35';
+import { S, bus } from './state.js?v=36';
+import { refreshFx, chainFor, audio } from './playback.js?v=36';
+import { normFx, measureFx } from './audiofx.js?v=36';
+import { markDirty } from './actions.js?v=36';
+import { icon, esc, toast } from './util.js?v=36';
+import { buildPresets, PRESET_FAMILIES } from './presets.js?v=36';
 
 const DEFS = [
   { k: 'gate', name: 'جيت (قطع الضوضاء)', ic: 'filter', params: [['threshold', 'العتبة', 0.005, 0.4, 0.005]] },

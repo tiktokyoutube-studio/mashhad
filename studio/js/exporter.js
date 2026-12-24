@@ -1,8 +1,8 @@
 // ===== تصدير MP4 من المتصفح =====
-import { S, duration, bus } from './state.js?v=35';
-import { canvasEl, renderAt } from './render.js?v=35';
-import { play, stop, audioDestination, ensureAudio } from './playback.js?v=35';
-import { toast, download } from './util.js?v=35';
+import { S, duration, bus } from './state.js?v=36';
+import { canvasEl, renderAt } from './render.js?v=36';
+import { play, stop, audioDestination, ensureAudio } from './playback.js?v=36';
+import { toast, download } from './util.js?v=36';
 
 const MIMES = [
   'video/mp4;codecs=avc1.4d002a,mp4a.40.2',

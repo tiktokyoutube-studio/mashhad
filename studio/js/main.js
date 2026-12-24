@@ -1,19 +1,19 @@
 // ===== نقطة التشغيل =====
-import { S, bus, newProject, duration, findClip, ASPECTS, undo, redo } from './state.js?v=3';
-import { db } from './db.js?v=3';
-import { fillIcons, icon, esc, toast, clamp, fmtShort, download } from './util.js?v=3';
-import { loadFontsList } from './fonts.js?v=3';
-import { addFiles, loadMediaFromDb, deleteMedia } from './media.js?v=3';
-import { renderAt, syncCanvasSize, activeAt } from './render.js?v=3';
-import { renderTimeline, initTimeline, positionPlayhead, pxPerSec } from './timeline.js?v=3';
-import { renderPanel, renderProps } from './panels.js?v=3';
+import { S, bus, newProject, duration, findClip, ASPECTS, undo, redo } from './state.js?v=4';
+import { db } from './db.js?v=4';
+import { fillIcons, icon, esc, toast, clamp, fmtShort, download } from './util.js?v=4';
+import { loadFontsList } from './fonts.js?v=4';
+import { addFiles, loadMediaFromDb, deleteMedia } from './media.js?v=4';
+import { renderAt, syncCanvasSize, activeAt } from './render.js?v=4';
+import { renderTimeline, initTimeline, positionPlayhead, pxPerSec } from './timeline.js?v=4';
+import { renderPanel, renderProps } from './panels.js?v=4';
 import {
   addMediaClip, addTextClip, splitAt, duplicateClip, deleteClip, select, setTime,
   addTrack, setAspect, emitChange, markDirty, autosave, addMusicTrack,
-} from './actions.js?v=3';
-import { play, stop, toggle, seek, setMasterVolume, setMuted, ensureAudio } from './playback.js?v=3';
-import { exportVideo, exportSupported, saveBlob } from './exporter.js?v=3';
-import { loadMusic } from './library.js?v=3';
+} from './actions.js?v=4';
+import { play, stop, toggle, seek, setMasterVolume, setMuted, ensureAudio } from './playback.js?v=4';
+import { exportVideo, exportSupported, saveBlob } from './exporter.js?v=4';
+import { loadMusic } from './library.js?v=4';
 
 const el = (id) => document.getElementById(id);
 
@@ -44,6 +44,13 @@ async function init() {
   renderAll();
   S.time = 0;
   renderAt(0);
+  const mp = new URLSearchParams(location.search).get('music');
+  if (mp) {
+    const { loadMusic } = await import('./library.js');
+    const data = await loadMusic();
+    const t = [...(data.tracks || []), ...(data.sfx || [])].find((x) => x.id === mp);
+    if (t) { await addMusicTrack(t); renderAt(S.time); toast('اتضاف: ' + t.title); }
+  }
   if (!Object.keys(S.media).length) el('stageHint').style.display = '';
   else el('stageHint').style.display = 'none';
 }

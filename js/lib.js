@@ -12,6 +12,21 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON, {
 export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024; // Supabase free plan per-file limit
 
 // ---------- session state ----------
+// مصدر الزيارة (referral) — بنحفظه مرة في الجلسة
+function captureReferrer() {
+  try {
+    const q = new URLSearchParams(location.search);
+    const utm = q.get('utm_source') || q.get('ref');
+    let src = utm || '';
+    if (!src && document.referrer) {
+      try { src = new URL(document.referrer).hostname.replace(/^www\./, ''); } catch (e) { src = document.referrer.slice(0, 60); }
+    }
+    if (src && src !== location.hostname) sessionStorage.setItem('mashhad-ref', src.slice(0, 60));
+  } catch (e) {}
+}
+captureReferrer();
+export function referralSource() { try { return sessionStorage.getItem('mashhad-ref') || ''; } catch (e) { return ''; } }
+
 export const state = {
   session: null,
   me: null,           // profile row
@@ -314,4 +329,41 @@ export function copyText(text) {
   const ta = document.createElement('textarea');
   ta.value = text; document.body.appendChild(ta); ta.select();
   const ok = document.execCommand('copy'); ta.remove(); return Promise.resolve(ok);
+}
+
+
+// ---------- share sheet ----------
+export function shareLinks(url, title) {
+  const u = encodeURIComponent(url), t = encodeURIComponent(title || 'مشهد');
+  return [
+    { id: 'whatsapp', label: 'واتساب', href: `https://wa.me/?text=${t}%20${u}`, color: '#25d366' },
+    { id: 'telegram', label: 'تليجرام', href: `https://t.me/share/url?url=${u}&text=${t}`, color: '#2aabee' },
+    { id: 'facebook', label: 'فيسبوك', href: `https://www.facebook.com/sharer/sharer.php?u=${u}`, color: '#1877f2' },
+    { id: 'x', label: 'إكس', href: `https://twitter.com/intent/tweet?url=${u}&text=${t}`, color: '#111' }
+  ];
+}
+
+export function openShareSheet({ url, title, videoId }) {
+  const links = shareLinks(url, title);
+  const html = `<h2 style="margin-bottom:4px">مشاركة</h2>
+    <p class="sub" style="margin-bottom:14px">${esc(title || '')}</p>
+    <div class="share-grid">
+      ${links.map(l => `<a class="share-item" href="${l.href}" target="_blank" rel="noopener" data-share-net="${l.id}">
+        <span class="share-ico" style="background:${l.color}">${l.label[0]}</span><span>${l.label}</span></a>`).join('')}
+      <button class="share-item" id="shareCopy"><span class="share-ico" style="background:#7c5cff">${icon('link')}</span><span>نسخ اللينك</span></button>
+    </div>
+    <div class="share-url">${esc(url)}</div>`;
+  openModal(html, {
+    onMount(m, close) {
+      m.querySelectorAll('[data-share-net]').forEach(a => a.onclick = () => {
+        try { supabase.from('watch_events').insert({ user_id: state.me?.id || null, anon_session: state.sessionId, video_id: videoId || null, event: 'share', source: 'sheet' }).then(() => {}); } catch (e) {}
+        setTimeout(close, 300);
+      });
+      m.querySelector('#shareCopy').onclick = async () => {
+        const ok = await copyText(url);
+        toast(ok ? 'تم نسخ الرابط' : 'مش قادر أنسخ', ok ? 'ok' : 'err');
+        if (ok) close();
+      };
+    }
+  });
 }

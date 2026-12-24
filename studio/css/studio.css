@@ -587,3 +587,18 @@ input[type=range]::-webkit-slider-thumb{width:12px;height:12px;background:#fff;b
   .tab.on{box-shadow:none;background:linear-gradient(180deg,rgba(124,92,255,.2),transparent)}
   .tl-gutter{width:96px}
 }
+
+/* ---- v2.1 صقل: ترتيب الهيدر، كثافة لوحة الوسائط، شريط جانبي أوضح ---- */
+.top-start .save-chip{order:3;margin-inline-start:2px}
+.top-end .btn-grad{order:-1}
+.tab{font-size:10px;letter-spacing:.1px}
+.tab svg{width:20px;height:20px}
+.panel-body .drop{padding:14px 12px;display:flex;align-items:center;gap:10px;text-align:start}
+.panel-body .drop svg{width:22px;height:22px;margin:0;flex:0 0 auto}
+.panel-body .drop b{font-size:12px;margin:0}
+.panel-body .drop span{font-size:10.5px;display:block;margin-top:2px;opacity:.8}
+.panel-body > .drop + .btn.primary{margin-top:10px;background:rgba(255,255,255,.06);box-shadow:none;border:1px solid rgba(255,255,255,.09);color:#e8e9f1;font-weight:700}
+.panel-body > .drop + .btn.primary:hover{background:rgba(124,92,255,.18);border-color:rgba(124,92,255,.45)}
+.media-grid{gap:9px}
+.mitem .mname{font-size:10.5px;color:#9aa0b0;padding:6px 7px}
+.props .prop-group:last-child{margin-bottom:0}

@@ -1,5 +1,5 @@
 // ===== الخطوط: قائمة جوجل فونتس + تحميل عند الطلب =====
-import { S, bus } from './state.js?v=8';
+import { S, bus } from './state.js?v=9';
 
 const loaded = new Set();
 const pending = new Map();

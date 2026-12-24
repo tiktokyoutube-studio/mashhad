@@ -3,12 +3,12 @@ import {
   supabase, state, esc, icon, fmtDur, fmtNum, fmtViews, timeAgo, fmtDate, avatarHtml, thumbUrl,
   publicUrl, videoUrl, hydrateChannels, toast, openModal, confirmDialog, dropdownMenu, copyText, MAX_UPLOAD_BYTES,
   isYoutube, ytEmbedUrl, isArchive, archiveEmbedUrl, archiveStreamUrl, isAudio
-} from './lib.js?v=35';
-import { loadPool, rankDocs, moderateComment, invalidatePool } from './ai.js?v=35';
-import { offlineDownload, offlineUrlFor, offlineGet, offlineSource, offlineBlockedReason, fmtBytes as offFmtBytes } from './offline.js?v=35';
-import { adSlot } from './ads.js?v=35';
-import { openShareSheet, referralSource } from './lib.js?v=35';
-import { createPlayer } from './player.js?v=35';
+} from './lib.js?v=36';
+import { loadPool, rankDocs, moderateComment, invalidatePool } from './ai.js?v=36';
+import { offlineDownload, offlineUrlFor, offlineGet, offlineSource, offlineBlockedReason, fmtBytes as offFmtBytes } from './offline.js?v=36';
+import { adSlot } from './ads.js?v=36';
+import { openShareSheet, referralSource } from './lib.js?v=36';
+import { createPlayer } from './player.js?v=36';
 
 export const CATEGORIES = [
   { id: 'all', label: 'الكل', icon: 'sparkles' },
@@ -48,7 +48,7 @@ export function videoShareUrl(v) {
 }
 
 // ---------- ads ----------
-import { currentCfg as adsCfg } from './ads.js?v=35';
+import { currentCfg as adsCfg } from './ads.js?v=36';
 
 // ---------- cards ----------
 function licShort(lic) {
@@ -68,7 +68,8 @@ export function videoCard(v, { compact = false, showPrivacy = false } = {}) {
   return `<article class="vcard" data-vid="${v.id}">
     <a class="vthumb" href="#/watch/${v.id}" aria-label="${esc(v.title)}">
       ${thumb ? `<img src="${esc(thumb)}" alt="" loading="lazy">` : `<div class="skel" style="height:100%;border-radius:0"></div>`}
-      ${v.source === 'commons' ? `<span class="short-badge" style="background:linear-gradient(135deg,#0f8f6f,#7c5cff)">${icon('flag')}مصري</span>`
+      ${v.source === 'commons' && (v.tags || []).includes('مصري') ? `<span class="short-badge" style="background:linear-gradient(135deg,#0f8f6f,#7c5cff)">${icon('flag')}مصري</span>`
+        : v.source === 'commons' ? `<span class="short-badge lic" style="background:rgba(10,10,14,.72)">${icon('globe')}${esc(licShort(v.license))}</span>`
         : isAudio(v) ? `<span class="short-badge" style="background:linear-gradient(135deg,#7c5cff,#0f8f6f)">${icon('music')}موسيقى</span>`
         : v.source === 'youtube' ? `<span class="short-badge" style="background:linear-gradient(135deg,#ff2d55,#ff7a45)">${icon('play')}يوتيوب</span>`
         : v.open_source ? `<span class="short-badge lic" style="background:rgba(10,10,14,.72)">${icon('globe')}${esc(licShort(v.license))}</span>`

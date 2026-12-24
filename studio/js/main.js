@@ -1,22 +1,22 @@
 // ===== نقطة التشغيل =====
-import { S, bus, newProject, duration, findClip, ASPECTS, undo, redo } from './state.js?v=11';
-import { db } from './db.js?v=11';
-import { fillIcons, icon, esc, toast, clamp, fmtShort, download } from './util.js?v=11';
-import { loadFontsList } from './fonts.js?v=11';
-import { addFiles, loadMediaFromDb, deleteMedia } from './media.js?v=11';
-import { renderAt, syncCanvasSize, activeAt } from './render.js?v=11';
-import { renderTimeline, initTimeline, positionPlayhead, pxPerSec } from './timeline.js?v=11';
-import { renderPanel, renderProps } from './panels.js?v=11';
+import { S, bus, newProject, duration, findClip, ASPECTS, undo, redo } from './state.js?v=12';
+import { db } from './db.js?v=12';
+import { fillIcons, icon, esc, toast, clamp, fmtShort, download } from './util.js?v=12';
+import { loadFontsList } from './fonts.js?v=12';
+import { addFiles, loadMediaFromDb, deleteMedia } from './media.js?v=12';
+import { renderAt, syncCanvasSize, activeAt } from './render.js?v=12';
+import { renderTimeline, initTimeline, positionPlayhead, pxPerSec } from './timeline.js?v=12';
+import { renderPanel, renderProps } from './panels.js?v=12';
 import {
   addMediaClip, addTextClip, splitAt, duplicateClip, deleteClip, select, setTime,
   addTrack, setAspect, emitChange, markDirty, autosave, addMusicTrack,
-} from './actions.js?v=11';
-import { play, stop, toggle, seek, setMasterVolume, setMuted, ensureAudio } from './playback.js?v=11';
-import { exportVideo, exportSupported, saveBlob } from './exporter.js?v=11';
-import { measureFx, normFx } from './audiofx.js?v=11';
-import { openTrackFx } from './fxui.js?v=11';
-import { refreshFx } from './playback.js?v=11';
-import { loadMusic } from './library.js?v=11';
+} from './actions.js?v=12';
+import { play, stop, toggle, seek, setMasterVolume, setMuted, ensureAudio } from './playback.js?v=12';
+import { exportVideo, exportSupported, saveBlob } from './exporter.js?v=12';
+import { measureFx, normFx } from './audiofx.js?v=12';
+import { openTrackFx } from './fxui.js?v=12';
+import { refreshFx } from './playback.js?v=12';
+import { loadMusic } from './library.js?v=12';
 
 const el = (id) => document.getElementById(id);
 
@@ -426,5 +426,5 @@ function buildMobileBar() {
   });
 }
 
-window.__mashhad = { measureFx, normFx, openTrackFx, refreshFx, S };
+window.__mashhad = { measureFx, normFx, openTrackFx, refreshFx, chainFor, audio, S };
 init().catch((e) => { console.error(e); document.body.insertAdjacentHTML('beforeend', `<div style="position:fixed;bottom:10px;left:10px;right:10px;background:#3a1020;color:#fff;padding:10px;border-radius:10px;font-size:12px;z-index:999">خطأ في التشغيل: ${esc(e.message)}<pre style="white-space:pre-wrap;font-size:9px;opacity:.7">${esc((e.stack||'').slice(0,600))}</pre></div>`); });

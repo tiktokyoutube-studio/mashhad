@@ -1,19 +1,19 @@
 // ===== نقطة التشغيل =====
-import { S, bus, newProject, duration, findClip, ASPECTS, undo, redo } from './state.js?v=5';
-import { db } from './db.js?v=5';
-import { fillIcons, icon, esc, toast, clamp, fmtShort, download } from './util.js?v=5';
-import { loadFontsList } from './fonts.js?v=5';
-import { addFiles, loadMediaFromDb, deleteMedia } from './media.js?v=5';
-import { renderAt, syncCanvasSize, activeAt } from './render.js?v=5';
-import { renderTimeline, initTimeline, positionPlayhead, pxPerSec } from './timeline.js?v=5';
-import { renderPanel, renderProps } from './panels.js?v=5';
+import { S, bus, newProject, duration, findClip, ASPECTS, undo, redo } from './state.js?v=6';
+import { db } from './db.js?v=6';
+import { fillIcons, icon, esc, toast, clamp, fmtShort, download } from './util.js?v=6';
+import { loadFontsList } from './fonts.js?v=6';
+import { addFiles, loadMediaFromDb, deleteMedia } from './media.js?v=6';
+import { renderAt, syncCanvasSize, activeAt } from './render.js?v=6';
+import { renderTimeline, initTimeline, positionPlayhead, pxPerSec } from './timeline.js?v=6';
+import { renderPanel, renderProps } from './panels.js?v=6';
 import {
   addMediaClip, addTextClip, splitAt, duplicateClip, deleteClip, select, setTime,
   addTrack, setAspect, emitChange, markDirty, autosave, addMusicTrack,
-} from './actions.js?v=5';
-import { play, stop, toggle, seek, setMasterVolume, setMuted, ensureAudio } from './playback.js?v=5';
-import { exportVideo, exportSupported, saveBlob } from './exporter.js?v=5';
-import { loadMusic } from './library.js?v=5';
+} from './actions.js?v=6';
+import { play, stop, toggle, seek, setMasterVolume, setMuted, ensureAudio } from './playback.js?v=6';
+import { exportVideo, exportSupported, saveBlob } from './exporter.js?v=6';
+import { loadMusic } from './library.js?v=6';
 
 const el = (id) => document.getElementById(id);
 
@@ -46,7 +46,6 @@ async function init() {
   renderAt(0);
   const mp = new URLSearchParams(location.search).get('music');
   if (mp) {
-    const { loadMusic } = await import('./library.js');
     const data = await loadMusic();
     const t = [...(data.tracks || []), ...(data.sfx || [])].find((x) => x.id === mp);
     if (t) { await addMusicTrack(t); renderAt(S.time); toast('اتضاف: ' + t.title); }
@@ -424,4 +423,4 @@ function buildMobileBar() {
   });
 }
 
-init().catch((e) => { console.error(e); document.body.insertAdjacentHTML('beforeend', `<div style="position:fixed;bottom:10px;left:10px;right:10px;background:#3a1020;color:#fff;padding:10px;border-radius:10px;font-size:12px;z-index:999">خطأ في التشغيل: ${esc(e.message)}</div>`); });
+init().catch((e) => { console.error(e); document.body.insertAdjacentHTML('beforeend', `<div style="position:fixed;bottom:10px;left:10px;right:10px;background:#3a1020;color:#fff;padding:10px;border-radius:10px;font-size:12px;z-index:999">خطأ في التشغيل: ${esc(e.message)}<pre style="white-space:pre-wrap;font-size:9px;opacity:.7">${esc((e.stack||'').slice(0,600))}</pre></div>`); });

@@ -1,9 +1,9 @@
 // ===== محرّك الرسم: يجمع كل الطبقات في الكانفاس =====
-import { S } from './state.js?v=5';
-import { mediaUrl } from './media.js?v=5';
-import { filterCSS } from './library.js?v=5';
-import { ensureFont } from './fonts.js?v=5';
-import { clamp } from './util.js?v=5';
+import { S } from './state.js?v=6';
+import { mediaUrl } from './media.js?v=6';
+import { filterCSS } from './library.js?v=6';
+import { ensureFont } from './fonts.js?v=6';
+import { clamp } from './util.js?v=6';
 
 const vels = new Map(); // clipId -> video element
 const imgs = new Map(); // mediaId -> Image

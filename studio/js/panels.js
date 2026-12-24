@@ -1,15 +1,15 @@
 // ===== اللوحات: المكتبة (يسار) + الخصائص (يمين) =====
-import { S, bus, findClip, duration } from './state.js?v=5';
-import { FILTERS, EFFECTS, TRANSITIONS, STICKER_CATS, SHAPES, COLORS, TEXT_ANIMS, loadMusic, filterCSS } from './library.js?v=5';
-import { loadFontsList, previewFont, ensureFont } from './fonts.js?v=5';
+import { S, bus, findClip, duration } from './state.js?v=6';
+import { FILTERS, EFFECTS, TRANSITIONS, STICKER_CATS, SHAPES, COLORS, TEXT_ANIMS, loadMusic, filterCSS } from './library.js?v=6';
+import { loadFontsList, previewFont, ensureFont } from './fonts.js?v=6';
 import {
   addMediaClip, addTextClip, addStickerClip, addShapeClip, addMusicTrack, emitChange,
   setProp, applyFilterPreset, applyTransition, splitAt, duplicateClip, deleteClip, setTime, select, setAspect,
-} from './actions.js?v=5';
-import { deleteMedia, addFiles } from './media.js?v=5';
-import { renderAt } from './render.js?v=5';
-import { panelAI } from './ai.js?v=5';
-import { esc, icon, fmtShort, toast, clamp, $ } from './util.js?v=5';
+} from './actions.js?v=6';
+import { deleteMedia, addFiles } from './media.js?v=6';
+import { renderAt } from './render.js?v=6';
+import { panelAI } from './ai.js?v=6';
+import { esc, icon, fmtShort, toast, clamp, $ } from './util.js?v=6';
 
 const el = (id) => document.getElementById(id);
 
@@ -375,12 +375,10 @@ function panelShapes(body) {
     cv.width = 90; cv.height = 90;
     const c2 = cv.getContext('2d');
     c2.translate(45, 45);
-    import('./render.js').then(({ shapePath }) => {
-      shapePath(c2, s.id, 56, 56, 0.14);
-      if (s.id === 'ring') { c2.strokeStyle = '#c9bcff'; c2.lineWidth = 7; c2.stroke(); }
-      else if (s.id === 'check') { c2.strokeStyle = '#c9bcff'; c2.lineWidth = 8; c2.lineCap = 'round'; c2.stroke(); }
-      else { c2.fillStyle = '#c9bcff'; c2.fill(); }
-    });
+    shapePath(c2, s.id, 56, 56, 0.14);
+    if (s.id === 'ring') { c2.strokeStyle = '#c9bcff'; c2.lineWidth = 7; c2.stroke(); }
+    else if (s.id === 'check') { c2.strokeStyle = '#c9bcff'; c2.lineWidth = 8; c2.lineCap = 'round'; c2.stroke(); }
+    else { c2.fillStyle = '#c9bcff'; c2.fill(); }
     b.appendChild(cv);
     b.insertAdjacentHTML('beforeend', `<span class="tl-name">${esc(s.name)}</span>`);
     b.onclick = () => { addShapeClip(s.id, S.time); renderAt(S.time); };

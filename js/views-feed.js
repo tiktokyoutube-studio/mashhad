@@ -2,13 +2,13 @@
 import {
   supabase, state, esc, icon, fmtDur, fmtNum, fmtViews, timeAgo, fmtDate, avatarHtml, thumbUrl,
   publicUrl, videoUrl, hydrateChannels, toast, openModal, confirmDialog, dropdownMenu, copyText, MAX_UPLOAD_BYTES,
-  isYoutube, ytEmbedUrl, isArchive, archiveEmbedUrl, archiveStreamUrl
-} from './lib.js?v=28';
-import { loadPool, rankDocs, moderateComment, invalidatePool } from './ai.js?v=28';
-import { offlineDownload, offlineUrlFor, offlineGet, offlineSource, offlineBlockedReason, fmtBytes as offFmtBytes } from './offline.js?v=28';
-import { adSlot } from './ads.js?v=28';
-import { openShareSheet, referralSource } from './lib.js?v=28';
-import { createPlayer } from './player.js?v=28';
+  isYoutube, ytEmbedUrl, isArchive, archiveEmbedUrl, archiveStreamUrl, isAudio
+} from './lib.js?v=29';
+import { loadPool, rankDocs, moderateComment, invalidatePool } from './ai.js?v=29';
+import { offlineDownload, offlineUrlFor, offlineGet, offlineSource, offlineBlockedReason, fmtBytes as offFmtBytes } from './offline.js?v=29';
+import { adSlot } from './ads.js?v=29';
+import { openShareSheet, referralSource } from './lib.js?v=29';
+import { createPlayer } from './player.js?v=29';
 
 export const CATEGORIES = [
   { id: 'all', label: 'الكل', icon: 'sparkles' },
@@ -21,6 +21,7 @@ export const CATEGORIES = [
   { id: 'sports', label: 'رياضة', icon: 'fire' },
   { id: 'vlog', label: 'فلوق', icon: 'cam' },
   { id: 'film', label: 'أفلام', icon: 'film' },
+  { id: 'music_lib', label: 'موسيقى', icon: 'music' },
   { id: 'fresh', label: 'جديد', icon: 'bolt' },
   { id: 'egyptian', label: 'مصري', icon: 'flag' },
   { id: 'opensource', label: 'أرشيف', icon: 'globe' }
@@ -46,7 +47,7 @@ export function videoShareUrl(v) {
 }
 
 // ---------- ads ----------
-import { currentCfg as adsCfg } from './ads.js?v=28';
+import { currentCfg as adsCfg } from './ads.js?v=29';
 
 // ---------- cards ----------
 function licShort(lic) {
@@ -66,7 +67,8 @@ export function videoCard(v, { compact = false, showPrivacy = false } = {}) {
   return `<article class="vcard" data-vid="${v.id}">
     <a class="vthumb" href="#/watch/${v.id}" aria-label="${esc(v.title)}">
       ${thumb ? `<img src="${esc(thumb)}" alt="" loading="lazy">` : `<div class="skel" style="height:100%;border-radius:0"></div>`}
-      ${v.source === 'youtube' ? `<span class="short-badge" style="background:linear-gradient(135deg,#ff2d55,#ff7a45)">${icon('play')}يوتيوب</span>`
+      ${isAudio(v) ? `<span class="short-badge" style="background:linear-gradient(135deg,#7c5cff,#0f8f6f)">${icon('music')}موسيقى</span>`
+        : v.source === 'youtube' ? `<span class="short-badge" style="background:linear-gradient(135deg,#ff2d55,#ff7a45)">${icon('play')}يوتيوب</span>`
         : v.open_source ? `<span class="short-badge lic" style="background:rgba(10,10,14,.72)">${icon('globe')}${esc(licShort(v.license))}</span>`
         : v.is_short ? `<span class="short-badge">${icon('bolt')}شورت</span>` : ''}
       ${Number(v.duration_seconds) > 0 ? `<span class="dur">${fmtDur(v.duration_seconds)}</span>` : ''}
@@ -249,6 +251,12 @@ export async function renderHome(root) {
           .order('views', { ascending: false }).limit(6);
         rows = rows.concat((arch || []).map(r => ({ ...r, channel: r.profiles })));
       }
+    } else if (chip === 'music_lib') {
+      const { data } = await supabase.from('videos')
+        .select('*, profiles!videos_owner_fkey(id,username,display_name,avatar_url)')
+        .eq('visibility', 'public').contains('tags', ['موسيقى'])
+        .order('published_at', { ascending: false }).range(offset, offset + 11);
+      rows = (data || []).map(r => ({ ...r, channel: r.profiles }));
     } else if (chip === 'egyptian') {
       const { data } = await supabase.from('videos')
         .select('*, profiles!videos_owner_fkey(id,username,display_name,avatar_url)')
@@ -613,6 +621,19 @@ export async function renderWatch(root, params) {
     </div>`;
     const v = root.querySelector('#arcVideo');
     v.addEventListener('playing', () => { supabase.rpc('record_view', { p_video: video.id, p_session: state.sessionId, p_source: 'watch' }).then(() => {}); }, { once: true });
+  } else if (isAudio(video)) {
+    const poster = thumbUrl(video);
+    const src = archiveStreamUrl(video);
+    root.querySelector('#playerMount').innerHTML = `<div class="player-wrap audio-wrap" style="aspect-ratio:16/9">
+      ${poster ? `<img class="audio-art" src="${esc(poster)}" alt="">` : ''}
+      <div class="audio-meta">
+        <div class="audio-title">${esc(video.title)}</div>
+        <div class="audio-sub">${esc(video.author || '')}</div>
+      </div>
+      <audio id="arcVideo" src="${esc(src || '')}" controls preload="metadata" style="width:100%"></audio>
+    </div>`;
+    const au = root.querySelector('#arcVideo');
+    if (au) au.addEventListener('playing', () => { supabase.rpc('record_view', { p_video: video.id, p_session: state.sessionId, p_source: 'watch' }).then(() => {}); }, { once: true });
   } else if (isArchive(video)) {
     const poster = thumbUrl(video);
     const src = archiveStreamUrl(video);

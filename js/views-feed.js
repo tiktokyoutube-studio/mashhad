@@ -3,12 +3,12 @@ import {
   supabase, state, esc, icon, fmtDur, fmtNum, fmtViews, timeAgo, fmtDate, avatarHtml, thumbUrl,
   publicUrl, videoUrl, hydrateChannels, toast, openModal, confirmDialog, dropdownMenu, copyText, MAX_UPLOAD_BYTES,
   isYoutube, ytEmbedUrl, isArchive, archiveEmbedUrl, archiveStreamUrl, isAudio
-} from './lib.js?v=29';
-import { loadPool, rankDocs, moderateComment, invalidatePool } from './ai.js?v=29';
-import { offlineDownload, offlineUrlFor, offlineGet, offlineSource, offlineBlockedReason, fmtBytes as offFmtBytes } from './offline.js?v=29';
-import { adSlot } from './ads.js?v=29';
-import { openShareSheet, referralSource } from './lib.js?v=29';
-import { createPlayer } from './player.js?v=29';
+} from './lib.js?v=30';
+import { loadPool, rankDocs, moderateComment, invalidatePool } from './ai.js?v=30';
+import { offlineDownload, offlineUrlFor, offlineGet, offlineSource, offlineBlockedReason, fmtBytes as offFmtBytes } from './offline.js?v=30';
+import { adSlot } from './ads.js?v=30';
+import { openShareSheet, referralSource } from './lib.js?v=30';
+import { createPlayer } from './player.js?v=30';
 
 export const CATEGORIES = [
   { id: 'all', label: 'الكل', icon: 'sparkles' },
@@ -47,7 +47,7 @@ export function videoShareUrl(v) {
 }
 
 // ---------- ads ----------
-import { currentCfg as adsCfg } from './ads.js?v=29';
+import { currentCfg as adsCfg } from './ads.js?v=30';
 
 // ---------- cards ----------
 function licShort(lic) {

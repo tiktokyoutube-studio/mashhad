@@ -3,12 +3,12 @@ import {
   supabase, state, esc, icon, fmtDur, fmtNum, fmtViews, timeAgo, fmtDate, avatarHtml, thumbUrl,
   publicUrl, videoUrl, hydrateChannels, toast, openModal, confirmDialog, dropdownMenu, copyText, MAX_UPLOAD_BYTES,
   isYoutube, ytEmbedUrl, isArchive, archiveEmbedUrl, archiveStreamUrl, isAudio
-} from './lib.js?v=33';
-import { loadPool, rankDocs, moderateComment, invalidatePool } from './ai.js?v=33';
-import { offlineDownload, offlineUrlFor, offlineGet, offlineSource, offlineBlockedReason, fmtBytes as offFmtBytes } from './offline.js?v=33';
-import { adSlot } from './ads.js?v=33';
-import { openShareSheet, referralSource } from './lib.js?v=33';
-import { createPlayer } from './player.js?v=33';
+} from './lib.js?v=34';
+import { loadPool, rankDocs, moderateComment, invalidatePool } from './ai.js?v=34';
+import { offlineDownload, offlineUrlFor, offlineGet, offlineSource, offlineBlockedReason, fmtBytes as offFmtBytes } from './offline.js?v=34';
+import { adSlot } from './ads.js?v=34';
+import { openShareSheet, referralSource } from './lib.js?v=34';
+import { createPlayer } from './player.js?v=34';
 
 export const CATEGORIES = [
   { id: 'all', label: 'الكل', icon: 'sparkles' },
@@ -47,7 +47,7 @@ export function videoShareUrl(v) {
 }
 
 // ---------- ads ----------
-import { currentCfg as adsCfg } from './ads.js?v=33';
+import { currentCfg as adsCfg } from './ads.js?v=34';
 
 // ---------- cards ----------
 function licShort(lic) {
@@ -790,8 +790,19 @@ export async function renderWatch(root, params) {
   ]);
 
   // related
-  const { data: rel } = await supabase.rpc('related_for', { p_video: video.id, p_limit: 14 });
-  let relRows = await hydrateChannels(rel || []);
+  let relRows = [];
+  if ((video.tags || []).includes('مصري')) {
+    // لفيديو مصري: الاقتراحات مصرية بس
+    const { data: eg } = await supabase.from('videos')
+      .select('*, profiles!videos_owner_fkey(id,username,display_name,avatar_url)')
+      .eq('visibility', 'public').eq('hidden', false).contains('tags', ['مصري'])
+      .neq('id', video.id).order('views', { ascending: false }).limit(14);
+    relRows = (eg || []).map(r => ({ ...r, channel: r.profiles }));
+  }
+  if (!relRows.length) {
+    const { data: rel } = await supabase.rpc('related_for', { p_video: video.id, p_limit: 14 });
+    relRows = await hydrateChannels(rel || []);
+  }
   relRows.forEach(r => { if (r.owner === ch.id) r.channel = ch; });
   const relBox = root.querySelector('#relatedBox');
   relBox.innerHTML = relRows.length ? relRows.map(sideCard).join('') : '<div class="muted small">مفيش اقتراحات لسه.</div>';

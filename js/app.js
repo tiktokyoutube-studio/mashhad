@@ -1,13 +1,14 @@
 // ===== مشهد — app shell + router =====
 import {
   supabase, state, loadMe, applyTheme, icon, esc, avatarHtml, fmtNum, timeAgo, toast, hydrateIcons, openModal, dropdownMenu
-} from './lib.js?v=23';
-import { renderHome, renderSearch, renderChannel, renderWatch, renderShorts, videoCard, emptyState } from './views-feed.js?v=23';
-import { mountAssistant } from './ai.js?v=23';
+} from './lib.js?v=24';
+import { loadAds, mountAds, maybeInterstitial } from './ads.js?v=24';
+import { renderHome, renderSearch, renderChannel, renderWatch, renderShorts, videoCard, emptyState } from './views-feed.js?v=24';
+import { mountAssistant } from './ai.js?v=24';
 import {
   renderUpload, renderStudio, renderLibrary, renderPlaylist, renderSettings, renderAdmin,
   renderNotifications, renderAbout, openAuth, signOut, unreadCount, notifText
-} from './views-account.js?v=23';
+} from './views-account.js?v=24';
 
 const view = document.getElementById('view');
 let cleanup = null;
@@ -137,6 +138,7 @@ async function route() {
   notifPanel.hidden = true;
 
   const { path, params } = parseHash();
+  await loadAds().catch(() => null);
   const seg = path.split('/').filter(Boolean);
   const head = seg[0] || 'home';
   view.scrollTop = 0;
@@ -185,6 +187,8 @@ async function route() {
   paintNav();
   paintUser();
   refreshNotifBadge();
+  mountAds(view);
+  maybeInterstitial();
 }
 
 // ---------- global handlers ----------

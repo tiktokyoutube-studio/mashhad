@@ -3,10 +3,11 @@ import {
   supabase, state, esc, icon, fmtDur, fmtNum, fmtViews, timeAgo, fmtDate, avatarHtml, thumbUrl,
   publicUrl, videoUrl, hydrateChannels, toast, openModal, confirmDialog, dropdownMenu, copyText, MAX_UPLOAD_BYTES,
   isYoutube, ytEmbedUrl, isArchive, archiveEmbedUrl, archiveStreamUrl
-} from './lib.js?v=23';
-import { loadPool, rankDocs, moderateComment, invalidatePool } from './ai.js?v=23';
-import { offlineDownload, offlineUrlFor, offlineGet, offlineSource, offlineBlockedReason, fmtBytes as offFmtBytes } from './offline.js?v=23';
-import { createPlayer } from './player.js?v=23';
+} from './lib.js?v=24';
+import { loadPool, rankDocs, moderateComment, invalidatePool } from './ai.js?v=24';
+import { offlineDownload, offlineUrlFor, offlineGet, offlineSource, offlineBlockedReason, fmtBytes as offFmtBytes } from './offline.js?v=24';
+import { adSlot } from './ads.js?v=24';
+import { createPlayer } from './player.js?v=24';
 
 export const CATEGORIES = [
   { id: 'all', label: 'الكل', icon: 'sparkles' },
@@ -21,6 +22,9 @@ export const CATEGORIES = [
   { id: 'film', label: 'أفلام', icon: 'film' },
   { id: 'opensource', label: 'رخصة مفتوحة', icon: 'globe' }
 ];
+
+// ---------- ads ----------
+import { currentCfg as adsCfg } from './ads.js?v=24';
 
 // ---------- cards ----------
 function licShort(lic) {
@@ -179,6 +183,7 @@ export async function renderHome(root) {
   const chip0 = state.chips || 'all';
   root.innerHTML = `
     <div class="chip-row">${CATEGORIES.map(c => `<button class="chip ${chip0 === c.id ? 'active' : ''}" data-cat="${c.id}">${icon(c.icon)} ${c.label}</button>`).join('')}</div>
+    ${adSlot(adsCfg(), 'home_top', { className: 'ad-wide' })}
     <div class="grid" id="feedGrid">${skeletonGrid(8)}</div>
     <div id="feedEnd" style="height:40px"></div>`;
 
@@ -219,6 +224,14 @@ export async function renderHome(root) {
     }
     if (offset === 0) grid.innerHTML = '';
     grid.insertAdjacentHTML('beforeend', rows.map(v => videoCard(v)).join(''));
+    if (offset === 0) {
+      const adCell = adSlot(adsCfg(), 'home_infeed', { className: 'ad-cell' });
+      if (adCell) {
+        const cards = grid.querySelectorAll('.vcard');
+        const anchor = cards[Math.min(7, cards.length - 1)];
+        if (anchor) anchor.insertAdjacentHTML('afterend', adCell);
+      }
+    }
     attachVideoMenus(grid, rowsById);
     offset += rows.length;
     if (rows.length < 12) done = true;
@@ -529,9 +542,10 @@ export async function renderWatch(root, params) {
         <div class="more">عرض المزيد</div>
       </div>
 
+      ${adSlot(adsCfg(), 'watch_comments', { className: 'ad-wide' })}
       <div id="commentsSection"></div>
     </div>
-    <div class="watch-side" id="relatedBox"></div>
+    <div class="watch-side" id="relatedBox">${adSlot(adsCfg(), 'watch_side', { className: 'ad-side' })}</div>
   </div>`;
 
   const desc = root.querySelector('#descBox');

@@ -1,7 +1,7 @@
 // ===== استيراد الوسائط: فيديو / صورة / صوت =====
-import { S, bus } from './state.js?v=20';
-import { db } from './db.js?v=20';
-import { uid, toast } from './util.js?v=20';
+import { S, bus } from './state.js?v=21';
+import { db } from './db.js?v=21';
+import { uid, toast } from './util.js?v=21';
 
 const urls = new Map();
 

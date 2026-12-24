@@ -3,11 +3,11 @@ import {
   supabase, state, SUPABASE_URL, SUPABASE_ANON, esc, icon, fmtDur, fmtNum, fmtViews, timeAgo, fmtDate,
   avatarHtml, thumbUrl, publicUrl, videoUrl, toast, openModal, confirmDialog, dropdownMenu, copyText,
   MAX_UPLOAD_BYTES, applyTheme, hydrateChannels, loadMe, getAuthProviders, parseYoutubeId
-} from './lib.js?v=36';
-import { loadAds, saveAds, currentCfg as adsCurrent } from './ads.js?v=36';
-import { offlineList, offlineRemove, offlineClear, storageInfo, limitMB, setLimitMB, fmtBytes as offFmtBytes, requestPersist } from './offline.js?v=36';
-import { videoCard, emptyState, CATEGORIES, deleteVideoFlow } from './views-feed.js?v=36';
-import { suggestMeta, invalidatePool } from './ai.js?v=36';
+} from './lib.js?v=37';
+import { loadAds, saveAds, currentCfg as adsCurrent } from './ads.js?v=37';
+import { offlineList, offlineRemove, offlineClear, storageInfo, limitMB, setLimitMB, fmtBytes as offFmtBytes, requestPersist } from './offline.js?v=37';
+import { videoCard, emptyState, CATEGORIES, deleteVideoFlow } from './views-feed.js?v=37';
+import { suggestMeta, invalidatePool } from './ai.js?v=37';
 
 // ---------- auth ----------
 export async function openAuth(mode = 'login', method = 'password') {

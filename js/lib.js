@@ -131,7 +131,7 @@ export function isYoutube(v) { return v?.source === 'youtube' && !!v?.youtube_id
 export function isArchive(v) { return v?.source === 'archive' && !!v?.archive_id; }
 export function archiveStreamUrl(v) {
   const f = (v?.embed_file || '').trim();
-  if (!v?.archive_id || !/\.mp4$/i.test(f)) return null;
+  if (!v?.archive_id || !/\.(mp4|mp3|ogg|m4a)$/i.test(f)) return null;
   return `https://archive.org/download/${encodeURIComponent(v.archive_id)}/${encodeURIComponent(f)}`;
 }
 

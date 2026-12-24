@@ -632,3 +632,4 @@ input[type=range]::-webkit-slider-thumb{width:12px;height:12px;background:#fff;b
 .note-srv b{display:flex;align-items:center;gap:6px;font-size:11.5px;color:#ffce7a}
 .note-srv span{font-size:10.5px;line-height:1.55;color:var(--muted)}
 .note-srv code{font-size:10px;background:rgba(0,0,0,.35);padding:1px 5px;border-radius:5px;direction:ltr;display:inline-block}
+.note-srv b svg{width:14px;height:14px;flex:0 0 14px;fill:currentColor}

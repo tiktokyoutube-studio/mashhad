@@ -1,23 +1,23 @@
 // ===== نقطة التشغيل =====
-import { S, bus, newProject, duration, findClip, ASPECTS, undo, redo } from './state.js?v=33';
-import { db } from './db.js?v=33';
-import { fillIcons, icon, esc, toast, clamp, fmtShort, download } from './util.js?v=33';
-import { loadFontsList } from './fonts.js?v=33';
-import { addFiles, loadMediaFromDb, deleteMedia } from './media.js?v=33';
-import { renderAt, syncCanvasSize, activeAt } from './render.js?v=33';
-import { renderTimeline, initTimeline, positionPlayhead, pxPerSec } from './timeline.js?v=33';
-import { renderPanel, renderProps } from './panels.js?v=33';
+import { S, bus, newProject, duration, findClip, ASPECTS, undo, redo } from './state.js?v=34';
+import { db } from './db.js?v=34';
+import { fillIcons, icon, esc, toast, clamp, fmtShort, download } from './util.js?v=34';
+import { loadFontsList } from './fonts.js?v=34';
+import { addFiles, loadMediaFromDb, deleteMedia } from './media.js?v=34';
+import { renderAt, syncCanvasSize, activeAt } from './render.js?v=34';
+import { renderTimeline, initTimeline, positionPlayhead, pxPerSec } from './timeline.js?v=34';
+import { renderPanel, renderProps } from './panels.js?v=34';
 import {
   addMediaClip, addTextClip, splitAt, duplicateClip, deleteClip, select, setTime,
   addTrack, setAspect, emitChange, markDirty, autosave, addMusicTrack,
-} from './actions.js?v=33';
-import { play, stop, toggle, seek, setMasterVolume, setMuted, ensureAudio } from './playback.js?v=33';
-import { exportVideo, exportSupported, saveBlob } from './exporter.js?v=33';
-import { measureFx, normFx } from './audiofx.js?v=33';
-import { exportWithFallback, serverURL, setServerURL } from './serverrender.js?v=33';
-import { openTrackFx } from './fxui.js?v=33';
-import { refreshFx, chainFor, audio } from './playback.js?v=33';
-import { loadMusic } from './library.js?v=33';
+} from './actions.js?v=34';
+import { play, stop, toggle, seek, setMasterVolume, setMuted, ensureAudio } from './playback.js?v=34';
+import { exportVideo, exportSupported, saveBlob } from './exporter.js?v=34';
+import { measureFx, normFx } from './audiofx.js?v=34';
+import { exportWithFallback, serverURL, setServerURL } from './serverrender.js?v=34';
+import { openTrackFx } from './fxui.js?v=34';
+import { refreshFx, chainFor, audio } from './playback.js?v=34';
+import { loadMusic } from './library.js?v=34';
 
 const el = (id) => document.getElementById(id);
 

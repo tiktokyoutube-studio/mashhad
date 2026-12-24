@@ -1,9 +1,9 @@
 // ===== رندر على السيرفر (ffmpeg) مع رجوع تلقائي للتصدير المحلي =====
-import { S, duration } from './state.js?v=28';
-import { drawClip } from './render.js?v=28';
-import { mediaUrl } from './media.js?v=28';
-import { toast } from './util.js?v=28';
-import { gradeToCube } from './filters.js?v=28';
+import { S, duration } from './state.js?v=29';
+import { drawClip } from './render.js?v=29';
+import { mediaUrl } from './media.js?v=29';
+import { toast } from './util.js?v=29';
+import { gradeToCube } from './filters.js?v=29';
 
 const LS_KEY = 'mashhad_render_url';
 export function serverURL() {
@@ -33,6 +33,13 @@ async function rasterizeOverlay(clip) {
   const t = clip.start + Math.max(0.05, Math.min(clip.dur - 0.01, Math.max(clip.fadeIn || 0, clip.text?.animDur || 0) + 0.15));
   drawClip(ctx, clip, t);
   return new Promise((res) => cv.toBlob((b) => res(b), 'image/png'));
+}
+
+// توكن ملكية المهمة: بيتولّد في المتصفح، والسيرفر بيطلبه لأي قراءة أو تنزيل
+function newJobToken() {
+  const b = new Uint8Array(16);
+  (crypto.getRandomValues ? crypto : window.crypto).getRandomValues(b);
+  return Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
 }
 
 export function buildManifest() {
@@ -97,17 +104,23 @@ export async function renderOnServer({ onProgress = () => {}, onStage = () => {}
   }
 
   onStage('creating');
+  const token = newJobToken();
   const jr = await fetch(base + '/api/jobs', {
     method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ manifest }),
+    body: JSON.stringify({ manifest, token }),
   });
+  if (jr.status === 429) {
+    const e = await jr.json().catch(() => ({}));
+    throw new Error(e.message || 'وصلت للحد الأقصى من مهام الرندر. جرّب بعد شوية.');
+  }
   if (!jr.ok) throw new Error('فشل إنشاء المهمة');
   const { id } = await jr.json();
+  const H = { 'x-job-token': token };
 
   let done = 0;
   for (const a of assets) {
     const r = await fetch(`${base}/api/jobs/${id}/asset/${encodeURIComponent(a.name)}`, {
-      method: 'PUT', headers: { 'content-type': 'application/octet-stream' }, body: a.blob,
+      method: 'PUT', headers: { 'content-type': 'application/octet-stream', 'x-job-token': token }, body: a.blob,
     });
     if (!r.ok) throw new Error('فشل رفع الأصول');
     done += a.blob.size;
@@ -115,17 +128,17 @@ export async function renderOnServer({ onProgress = () => {}, onStage = () => {}
   }
 
   onStage('rendering');
-  await fetch(`${base}/api/jobs/${id}/start`, { method: 'POST' });
+  await fetch(`${base}/api/jobs/${id}/start`, { method: 'POST', headers: H });
 
   const t0 = Date.now();
   while (Date.now() - t0 < 20 * 60 * 1000) {
     await new Promise((r) => setTimeout(r, 2000));
-    const st = await fetch(`${base}/api/jobs/${id}`, { cache: 'no-store' }).then((r) => r.json()).catch(() => null);
+    const st = await fetch(`${base}/api/jobs/${id}`, { cache: 'no-store', headers: H }).then((r) => r.json()).catch(() => null);
     if (!st) continue;
     if (st.status === 'error') throw new Error(st.error || 'فشل الرندر');
     if (st.status === 'done') {
       onProgress(0.99);
-      const blob = await fetch(`${base}/api/jobs/${id}/out`).then((r) => r.blob());
+      const blob = await fetch(`${base}/api/jobs/${id}/out`, { headers: H }).then((r) => r.blob());
       if (!blob || !blob.size) throw new Error('الملف رجع فاضي');
       onProgress(1);
       return { blob, ext: 'mp4', size: blob.size };

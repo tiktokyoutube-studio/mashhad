@@ -21,6 +21,28 @@ let running = false;
 
 function newId() { return crypto.randomBytes(9).toString('hex'); }
 
+// حد لعدد المهام لكل IP في الساعة
+const RL_WINDOW = 60 * 60 * 1000;
+const RL_MAX = 10;
+const ipHits = new Map();   // ip -> [timestamps]
+
+function rateLimited(req) {
+  const ip = (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress || 'x';
+  const now = Date.now();
+  const arr = (ipHits.get(ip) || []).filter((t) => now - t < RL_WINDOW);
+  if (arr.length >= RL_MAX) { ipHits.set(ip, arr); return { limited: true, retryIn: Math.ceil((RL_WINDOW - (now - arr[0])) / 60000) }; }
+  arr.push(now);
+  ipHits.set(ip, arr);
+  return { limited: false };
+}
+
+// ملكية المهمة: توكن بيولّده العميل، ومفيش حد يقرأ النتيجة من غيره
+function owns(req, job) {
+  if (!job.token) return true;              // مهمة قديمة/عميل قديم: توافق للخلف
+  const h = req.headers['x-job-token'] || '';
+  return typeof h === 'string' && h.length > 0 && h === job.token;
+}
+
 function send(res, code, obj, extra = {}) {
   const body = typeof obj === 'string' ? obj : JSON.stringify(obj);
   res.writeHead(code, {
@@ -272,12 +294,15 @@ const server = http.createServer(async (req, res) => {
 
   // POST /api/jobs
   if (p === '/api/jobs' && req.method === 'POST') {
+    const rl = rateLimited(req);
+    if (rl.limited) return send(res, 429, { error: 'rate limited', message: `وصلت للحد الأقصى (${RL_MAX} مهمة في الساعة). جرّب تاني بعد ${rl.retryIn} دقيقة.`, retryInMinutes: rl.retryIn });
     try {
       const body = JSON.parse((await readBody(req)).toString('utf8'));
       const id = newId();
       const dir = path.join(ROOT, id);
       fs.mkdirSync(dir, { recursive: true });
-      const job = { id, dir, manifest: body.manifest || body, status: 'uploading', progress: 0, bytes: 0, created: Date.now(), error: null };
+      const tok = typeof body.token === 'string' && /^[\w-]{8,64}$/.test(body.token) ? body.token : null;
+      const job = { id, dir, manifest: body.manifest || body, status: 'uploading', progress: 0, bytes: 0, created: Date.now(), error: null, token: tok };
       jobs.set(id, job);
       return send(res, 200, { id, maxBytes: MAX_BYTES });
     } catch (e) { return send(res, 400, { error: String(e.message || e) }); }
@@ -288,6 +313,7 @@ const server = http.createServer(async (req, res) => {
   if (m && (req.method === 'PUT' || req.method === 'POST')) {
     const job = jobs.get(m[1]);
     if (!job) return send(res, 404, { error: 'no job' });
+    if (!owns(req, job)) return send(res, 403, { error: 'forbidden' });
     const name = m[2].replace(/[^\w.\-]/g, '_');
     try {
       const n = await saveStream(req, path.join(job.dir, name), job);
@@ -299,6 +325,7 @@ const server = http.createServer(async (req, res) => {
   if (m && req.method === 'POST') {
     const job = jobs.get(m[1]);
     if (!job) return send(res, 404, { error: 'no job' });
+    if (!owns(req, job)) return send(res, 403, { error: 'forbidden' });
     job.status = 'queued';
     queue.push(job.id);
     drain();
@@ -309,6 +336,7 @@ const server = http.createServer(async (req, res) => {
   if (m && req.method === 'GET') {
     const job = jobs.get(m[1]);
     if (!job) return send(res, 404, { error: 'no job' });
+    if (!owns(req, job)) return send(res, 403, { error: 'forbidden' });
     return send(res, 200, {
       id: job.id, status: job.status, progress: +job.progress.toFixed(3),
       error: job.error, size: job.size || 0, queue: queue.indexOf(job.id),
@@ -319,6 +347,7 @@ const server = http.createServer(async (req, res) => {
   if (m && req.method === 'GET') {
     const job = jobs.get(m[1]);
     if (!job) return send(res, 404, { error: 'no job' });
+    if (!owns(req, job)) return send(res, 403, { error: 'forbidden' });
     const f = path.join(job.dir, 'out.mp4');
     if (!fs.existsSync(f)) return send(res, 404, { error: 'not ready' });
     const st = fs.statSync(f);

@@ -1,5 +1,5 @@
 // ===== مكتبة بريسيتات الصوت: 5000 بريسيت مبني على سلسلة المؤثرات الموجودة =====
-import { normFx } from './audiofx.js?v=28';
+import { normFx } from './audiofx.js?v=29';
 
 export const PRESET_FAMILIES = [
   { id: 'clean', name: 'نظيف', tags: ['clean', 'نظافة'] },

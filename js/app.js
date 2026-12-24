@@ -1,14 +1,14 @@
 // ===== مشهد — app shell + router =====
 import {
   supabase, state, loadMe, applyTheme, icon, esc, avatarHtml, fmtNum, timeAgo, toast, hydrateIcons, openModal, dropdownMenu
-} from './lib.js?v=28';
-import { loadAds, mountAds, maybeInterstitial } from './ads.js?v=28';
-import { renderHome, renderSearch, renderChannel, renderWatch, renderTop, renderShorts, videoCard, emptyState, loadOgIndex } from './views-feed.js?v=28';
-import { mountAssistant } from './ai.js?v=28';
+} from './lib.js?v=29';
+import { loadAds, mountAds, maybeInterstitial } from './ads.js?v=29';
+import { renderHome, renderSearch, renderChannel, renderWatch, renderTop, renderShorts, videoCard, emptyState, loadOgIndex } from './views-feed.js?v=29';
+import { mountAssistant } from './ai.js?v=29';
 import {
   renderUpload, renderStudio, renderLibrary, renderPlaylist, renderSettings, renderAdmin,
   renderNotifications, renderAbout, openAuth, signOut, unreadCount, notifText
-} from './views-account.js?v=28';
+} from './views-account.js?v=29';
 
 const view = document.getElementById('view');
 let cleanup = null;
@@ -20,7 +20,6 @@ function sideNavHtml() {
     <a class="side-item" href="#/" data-nav="home">${icon('home')}<span>الرئيسية</span></a>
     <a class="side-item" href="#/shorts" data-nav="shorts">${icon('bolt')}<span>شورتس</span></a>
     <a class="side-item" href="#/subs" data-nav="subs">${icon('users')}<span>اشتراكاتي</span></a>
-    <a class="side-item" href="studio/" data-nav="montage">${icon('film')}<span>استوديو المونتاج</span></a>
     <div class="side-sep"></div>
     <div class="side-title">مكتبتي</div>
     <a class="side-item" href="#/library?tab=history" data-nav="history">${icon('history')}<span>سجل المشاهدة</span></a>

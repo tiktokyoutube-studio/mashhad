@@ -119,13 +119,19 @@ function buildArgs(job) {
     segLabels.push(`[v${idx}]`);
   });
 
-  let base = 'base';
+  const totalSeg = segs.reduce((a, s) => a + Math.max(0.05, s.dur || 3), 0);
+  const pad = Math.max(0, (m.duration || totalSeg) - totalSeg);
   if (segLabels.length === 0) {
     filter.push(`color=c=${(m.bg || '#000000').replace('#', '0x')}:s=${W}x${H}:d=${fmt(m.duration || 5)}:r=${FPS}[base]`);
   } else if (segLabels.length === 1) {
-    filter.push(`${segLabels[0]}null[base]`);
+    filter.push(`${segLabels[0]}null[rawbase]`);
   } else {
-    filter.push(`${segLabels.join('')}concat=n=${segLabels.length}:v=1:a=0[base]`);
+    filter.push(`${segLabels.join('')}concat=n=${segLabels.length}:v=1:a=0[rawbase]`);
+  }
+  if (segLabels.length > 0 && pad > 0.04) {
+    filter.push(`[rawbase]tpad=stop_mode=clone:stop_duration=${fmt(pad)}[base]`);
+  } else if (segLabels.length > 0) {
+    filter.push(`[rawbase]null[base]`);
   }
 
   // 2) طبقات PNG (نص/ستيكرز/أشكال مرسومة في المتصفح)

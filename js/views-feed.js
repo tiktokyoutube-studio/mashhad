@@ -3,11 +3,12 @@ import {
   supabase, state, esc, icon, fmtDur, fmtNum, fmtViews, timeAgo, fmtDate, avatarHtml, thumbUrl,
   publicUrl, videoUrl, hydrateChannels, toast, openModal, confirmDialog, dropdownMenu, copyText, MAX_UPLOAD_BYTES,
   isYoutube, ytEmbedUrl, isArchive, archiveEmbedUrl, archiveStreamUrl
-} from './lib.js?v=25';
-import { loadPool, rankDocs, moderateComment, invalidatePool } from './ai.js?v=25';
-import { offlineDownload, offlineUrlFor, offlineGet, offlineSource, offlineBlockedReason, fmtBytes as offFmtBytes } from './offline.js?v=25';
-import { adSlot } from './ads.js?v=25';
-import { createPlayer } from './player.js?v=25';
+} from './lib.js?v=26';
+import { loadPool, rankDocs, moderateComment, invalidatePool } from './ai.js?v=26';
+import { offlineDownload, offlineUrlFor, offlineGet, offlineSource, offlineBlockedReason, fmtBytes as offFmtBytes } from './offline.js?v=26';
+import { adSlot } from './ads.js?v=26';
+import { openShareSheet, referralSource } from './lib.js?v=26';
+import { createPlayer } from './player.js?v=26';
 
 export const CATEGORIES = [
   { id: 'all', label: 'الكل', icon: 'sparkles' },
@@ -23,8 +24,15 @@ export const CATEGORIES = [
   { id: 'opensource', label: 'رخصة مفتوحة', icon: 'globe' }
 ];
 
+// ---------- share url ----------
+// بنشارك صفحة ثابتة (بتفتح على الموقع وبتحتوي OG tags) لو الفيديو من الأوائل، وإلا الرابط العميق.
+export function videoShareUrl(v) {
+  const base = 'https://tiktokyoutube-studio.github.io/mashhad/';
+  return v && v.id ? `${base}v/${v.id}.html` : base;
+}
+
 // ---------- ads ----------
-import { currentCfg as adsCfg } from './ads.js?v=25';
+import { currentCfg as adsCfg } from './ads.js?v=26';
 
 // ---------- cards ----------
 function licShort(lic) {
@@ -94,7 +102,7 @@ function attachVideoMenus(root, rowsById) {
       const v = rowsById.get(btn.dataset.vmenu);
       const items = [
         { icon: 'save', label: 'حفظ في قائمة', onClick: () => openSaveToPlaylist(v) },
-        { icon: 'share', label: 'نسخ الرابط', onClick: () => copyText(location.origin + location.pathname + '#/watch/' + v.id).then(ok => toast(ok ? 'تم نسخ الرابط' : 'مش قادر أنسخ', ok ? 'ok' : 'err')) },
+        { icon: 'share', label: 'مشاركة', onClick: () => openShareSheet({ url: videoShareUrl(v), title: v.title, videoId: v.id }) },
         { icon: 'clock', label: 'مشاهدة لاحقًا', onClick: () => addToPlaylistKind('watch_later', v.id) }
       ];
       if (state.me?.is_admin) {
@@ -548,6 +556,12 @@ export async function renderWatch(root, params) {
     <div class="watch-side" id="relatedBox">${adSlot(adsCfg(), 'watch_side', { className: 'ad-side' })}</div>
   </div>`;
 
+  // تتبع مصدر الزيارة (واتساب/جوجل/…) — منفصل عن عدّاد المشاهدات
+  supabase.from('watch_events').insert({
+    user_id: state.me?.id || null, anon_session: state.sessionId, video_id: video.id,
+    event: 'view', source: 'watch', referrer: referralSource() || null
+  }).then(() => {}).catch(() => {});
+
   const desc = root.querySelector('#descBox');
   desc.onclick = () => { desc.classList.toggle('collapsed'); desc.querySelector('.more').textContent = desc.classList.contains('collapsed') ? 'عرض المزيد' : 'عرض أقل'; };
 
@@ -652,12 +666,9 @@ export async function renderWatch(root, params) {
     toast(isSub ? 'تم الاشتراك في ' + (ch.display_name || 'القناة') : 'تم إلغاء الاشتراك', 'ok');
   });
 
-  root.querySelector('#shareBtn').onclick = async () => {
-    const url = location.origin + location.pathname + '#/watch/' + video.id;
-    if (navigator.share) { try { await navigator.share({ title: video.title, url }); return; } catch {} }
-    const ok = await copyText(url);
-    supabase.from('watch_events').insert({ user_id: state.me?.id || null, anon_session: state.sessionId, video_id: video.id, event: 'share', source: 'watch' }).then(() => {});
-    toast(ok ? 'تم نسخ الرابط' : 'مش قادر أنسخ', ok ? 'ok' : 'err');
+  root.querySelector('#shareBtn').onclick = () => {
+    const url = videoShareUrl(video);
+    openShareSheet({ url, title: video.title, videoId: video.id });
   };
   root.querySelector('#saveBtn').onclick = async () => {
     if (!state.me) return toast('سجّل دخول الأول', 'err');
@@ -936,10 +947,9 @@ export async function renderShorts(root, params) {
     b.disabled = false;
   });
   root.querySelectorAll('[data-comment]').forEach(b => b.onclick = () => openShortsComments(b.dataset.comment));
-  root.querySelectorAll('[data-share]').forEach(b => b.onclick = async () => {
-    const url = location.origin + location.pathname + '#/shorts/' + b.dataset.share;
-    if (navigator.share) { try { await navigator.share({ url }); return; } catch {} }
-    const ok = await copyText(url); toast(ok ? 'تم نسخ الرابط' : 'مش قادر أنسخ', ok ? 'ok' : 'err');
+  root.querySelectorAll('[data-share]').forEach(b => b.onclick = () => {
+    const row = rows.find(r => r.id === b.dataset.share);
+    openShareSheet({ url: videoShareUrl({ id: b.dataset.share }), title: row?.title || '', videoId: b.dataset.share });
   });
 
   return () => {
@@ -972,4 +982,21 @@ async function openShortsComments(videoId) {
     document.querySelector('#scInput').value = '';
     load();
   };
+}
+
+
+// ---------- الأكثر مشاهدة ----------
+export async function renderTop(root) {
+  root.innerHTML = `<h1 class="h1">الأكثر مشاهدة</h1>
+    <p class="sub">أكتر الفيديوهات اللي الناس بتتفرج عليها على مشهد</p>
+    <div class="grid" id="topGrid">${skeletonGrid(8)}</div>`;
+  const grid = root.querySelector('#topGrid');
+  const { data } = await supabase.from('videos')
+    .select('*, profiles!videos_owner_fkey(id,username,display_name,avatar_url)')
+    .eq('visibility', 'public').eq('is_short', false)
+    .order('views', { ascending: false }).limit(48);
+  const rows = (data || []).map(v => ({ ...v, channel: v.profiles }));
+  if (!rows.length) { grid.innerHTML = emptyState('مفيش فيديوهات لسه', 'ابدأ برفع أول فيديو', 'رفع فيديو', '#/upload'); return; }
+  grid.innerHTML = rows.map(v => videoCard(v)).join('');
+  attachVideoMenus(grid, new Map(rows.map(r => [r.id, r])));
 }
